@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#09070f">
+  <meta name="description" content="CodeMind: editor Python para iPhone con ejecución local.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>CodeMind</title>
+  <style>
+    :root{color-scheme:dark;--bg:#09070f;--panel:#110d1b;--panel2:#171023;--line:#30213f;--purple:#9b5de5;--violet:#d7b7ff;--muted:#9a8ba9;--green:#a6f3c4;--red:#ff9ba9}
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:#f5efff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+    .app{max-width:980px;margin:auto;padding:16px 14px 28px}
+    header{display:flex;align-items:center;gap:12px;padding:8px 2px 18px}
+    .logo{width:48px;height:48px;flex:none}.brand{font-size:22px;font-weight:800;letter-spacing:-.7px}.tag{font-size:10px;letter-spacing:2px;color:#b78be9;margin-top:3px}
+    .status{margin-left:auto;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px}.dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;box-shadow:0 0 10px #a78bfa}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    button,.file-label{border:1px solid var(--line);background:var(--panel2);color:#e9d8ff;padding:10px 13px;border-radius:11px;font-size:13px;font-weight:650;cursor:pointer}
+    button.primary{background:linear-gradient(135deg,#7c3aed,#a855f7);border-color:#a855f7;color:white;box-shadow:0 5px 22px #8b5cf633}
+    button:disabled{opacity:.5;cursor:default}
+    .file-label input{display:none}
+    .filebar{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;background:#100b18;border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;color:#d9c5f3;font-size:12px}
+    .filebar span:last-child{color:var(--muted);font-size:11px}
+    #editor{min-height:330px;border:1px solid var(--line);border-radius:0 0 14px 14px;overflow:hidden;background:#08060d}
+    .cm-editor{min-height:330px;font-size:14px;background:#08060d;color:#d7b7ff}.cm-scroller{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;min-height:330px}.cm-gutters{background:#100b18!important;border-right:1px solid #2b1d39!important;color:#766586!important}.cm-activeLineGutter{background:#21152e!important}.cm-activeLine{background:#ffffff08!important}.cm-cursor{border-left-color:#d8b4fe!important}.cm-selectionBackground{background:#6b21a866!important}.cm-content{caret-color:#d8b4fe}.cm-focused{outline:none!important}
+    .console-head{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 8px}.console-head strong{font-size:13px;letter-spacing:.3px}.console-head small{color:var(--muted)}
+    #console{min-height:120px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0e0a15;border:1px solid var(--line);border-radius:12px;padding:13px;color:#d7b7ff;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+    .hint{color:var(--muted);font-size:11px;line-height:1.5;margin:12px 3px}.foot{margin-top:22px;text-align:center;color:#75677f;font-size:10px;letter-spacing:.7px}
+    @media(min-width:700px){.app{padding:26px 24px}.cm-editor,.cm-scroller{min-height:470px}#editor{min-height:470px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="CodeMind">
+      <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d8b4fe"/><stop offset="1" stop-color="#9333ea"/></linearGradient><linearGradient id="g2" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#a78bfa"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs>
+      <path d="M25 7h14c8 0 13 5 13 13v5H33c-5 0-8 3-8 8v5H16C9 38 6 33 6 26V20C6 12 13 7 25 7Z" fill="url(#g1)"/>
+      <path d="M39 57H25c-8 0-13-5-13-13v-5h19c5 0 8-3 8-8v-5h9c7 0 10 5 10 12v6c0 8-7 13-19 13Z" fill="url(#g2)"/>
+      <circle cx="37" cy="17" r="2.4" fill="#180d25"/><circle cx="27" cy="47" r="2.4" fill="#180d25"/>
+      <path d="M21 25c-4 0-7 3-7 7s3 7 7 7h7m15-14h-7m-1 14h7" fill="none" stroke="#f3e8ff" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    <div><div class="brand">CodeMind</div><div class="tag">PYTHON DEVELOPMENT</div></div>
+    <div class="status"><i class="dot"></i><span id="status">Editor listo</span></div>
+  </header>
+  <div class="toolbar">
+    <button class="primary" id="run">▶ Ejecutar</button>
+    <button id="stop" disabled>■ Detener</button>
+    <button id="new">＋ Nuevo</button>
+    <label class="file-label">Abrir .py<input id="openFile" type="file" accept=".py,.txt,text/plain"></label>
+    <button id="save">Guardar</button>
+  </div>
+  <div class="filebar"><span id="filename">main.py</span><span>Python · UTF-8</span></div>
+  <div id="editor"></div>
+  <div class="console-head"><strong>CONSOLA</strong><small id="runtimeState">Motor Python pendiente</small></div>
+  <div id="console">Pulsa «Ejecutar» para iniciar el motor Python. La primera carga necesita conexión a Internet.</div>
+  <p class="hint">CodeMind ejecuta Python en el propio navegador mediante Pyodide. No utiliza una API de IA ni envía tu código a un servidor. Esta primera versión es un prototipo web instalable; la IA local se incorporará en una fase posterior.</p>
+  <div class="foot">CODEMIND · THINK IN CODE</div>
+</div>
+<script type="module">
+import {EditorView, basicSetup} from "https://esm.sh/codemirror@6.0.1";
+import {python} from "https://esm.sh/@codemirror/lang-python@6.2.0";
+import {HighlightStyle, syntaxHighlighting} from "https://esm.sh/@codemirror/language@6.11.2";
+import {tags} from "https://esm.sh/@lezer/highlight@1.2.1";
+const palette=HighlightStyle.define([
+ {tag:tags.keyword,color:"#c084fc",fontWeight:"700"},
+ {tag:tags.string,color:"#e5c4ff"},
+ {tag:tags.number,color:"#a78bfa"},
+ {tag:tags.comment,color:"#8e829b",fontStyle:"italic"},
+ {tag:tags.function(tags.variableName),color:"#d8b4fe"},
+ {tag:tags.definition(tags.variableName),color:"#e9d5ff"},
+ {tag:tags.operator,color:"#c4a1f2"},
+ {tag:tags.className,color:"#f0abfc"},
+ {tag:tags.bool,color:"#b9a0ff"}
+]);
+const initial='# Bienvenido a CodeMind 💜\n# Escribe Python y pulsa Ejecutar.\n\ndef saludar(nombre):\n    mensaje = f"Hola, {nombre}!"\n    print(mensaje)\n\nsaludar("CodeMind")\n';
+let saved=localStorage.getItem('codemind-code')||initial;
+let filename='main.py';
+const editor=new EditorView({doc:saved,extensions:[basicSetup,python(),syntaxHighlighting(palette),EditorView.theme({".cm-content":{color:"#d7b7ff"},".cm-cursor":{borderLeftColor:"#e9d5ff"},"&.cm-focused .cm-selectionBackground, .cm-selectionBackground":{backgroundColor:"#7040a866"}}),EditorView.updateListener.of(v=>{if(v.docChanged)localStorage.setItem('codemind-code',v.state.doc.toString())})],parent:document.querySelector('#editor')});
+const $=id=>document.getElementById(id), output=$('console');
+let worker=null,ready=false,busy=false;
+function log(text,kind='normal'){const line=document.createElement('span');line.textContent=text;line.style.color=kind==='error'?'#ff9ba9':kind==='system'?'#a78bfa':'#d7b7ff';output.append(line);output.scrollTop=output.scrollHeight}
+function setStatus(s){$('status').textContent=s}
+function boot(){if(worker)return;worker=new Worker('./py-worker.js');worker.onmessage=e=>{const m=e.data;if(m.type==='ready'){ready=true;$('runtimeState').textContent='Python listo';setStatus('Python listo');if(busy)execute()}else if(m.type==='stdout')log(m.text);else if(m.type==='stderr')log(m.text,'error');else if(m.type==='done'){busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Editor listo');log('\nProceso finalizado.','system')}else if(m.type==='error'){busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Error de ejecución');log(m.text,'error')}else if(m.type==='loading'){setStatus('Cargando Python…');$('runtimeState').textContent='Descargando motor Python…'}};worker.onerror=e=>{busy=false;log('Error del motor: '+e.message,'error');setStatus('Error')};worker.postMessage({type:'init'})}
+function execute(){if(!ready){busy=true;boot();$('run').disabled=true;$('stop').disabled=false;output.textContent='Iniciando Python…';return}busy=true;$('run').disabled=true;$('stop').disabled=false;output.textContent='';worker.postMessage({type:'run',code:editor.state.doc.toString()})}
+$('run').addEventListener('click',execute);
+$('stop').addEventListener('click',()=>{if(worker)worker.terminate();worker=null;ready=false;busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Ejecución detenida');$('runtimeState').textContent='Motor detenido';log('\nEjecución detenida por el usuario.','system')});
+$('new').addEventListener('click',()=>{if(!confirm('¿Crear un archivo nuevo? Se conservará el código actual en el almacenamiento local.'))return;editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:''}});filename='nuevo.py';$('filename').textContent=filename;output.textContent='Nuevo archivo listo.'});
+$('save').addEventListener('click',()=>{const blob=new Blob([editor.state.doc.toString()],{type:'text/x-python;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url)});
+$('openFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const text=await file.text();editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:text}});filename=file.name;$('filename').textContent=filename;e.target.value=''});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
