@@ -120,11 +120,44 @@ const completions=[
  snippetCompletion('if ${condition}:\n    ${}',{label:'if …',detail:'Condición'}),
  snippetCompletion('class ${Name}:\n    def __init__(self):\n        ${}',{label:'class …',detail:'Clase'})
 ];
+function collectUserSymbols(source){
+ const found=new Map();
+ const add=(name,type,detail)=>{
+  if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))return;
+  if(completions.some(item=>item.label===name))return;
+  found.set(name,{label:name,type,detail});
+ };
+ const lines=source.split(/\\r?\\n/);
+ for(const line of lines){
+  let m;
+  if((m=line.match(/^\\s*(?:async\\s+)?def\\s+([A-Za-z_]\\w*)\\s*\\(([^)]*)\\)/))){
+   add(m[1],'function','Función definida en este proyecto');
+   for(const part of m[2].split(',')){const param=part.trim().match(/^([A-Za-z_]\\w*)/);if(param)add(param[1],'variable','Parámetro de función');}
+  }
+  if((m=line.match(/^\\s*class\\s+([A-Za-z_]\\w*)/)))add(m[1],'class','Clase definida en este proyecto');
+  if((m=line.match(/^\\s*(?:from\\s+([\\w.]+)\\s+)?import\\s+(.+)/))){
+   if(m[1])add(m[1].split('.').pop(),'namespace','Módulo importado');
+   for(const part of m[2].split(',')){const item=part.trim().match(/^([A-Za-z_]\\w*)(?:\\s+as\\s+([A-Za-z_]\\w*))?/);if(item)add(item[2]||item[1],'namespace','Importación del proyecto');}
+  }
+  const assignment=/^\\s*([A-Za-z_]\\w*)\\s*(?::[^=]+)?=(?!=)/.exec(line);
+  if(assignment)add(assignment[1],'variable','Variable de este proyecto');
+  const loop=/^\\s*for\\s+([A-Za-z_]\\w*)\\s+in\\b/.exec(line);
+  if(loop)add(loop[1],'variable','Variable de bucle');
+ }
+ return [...found.values()];
+}
 function pythonCompletion(context){
- const word=context.matchBefore(/[\w]+/);
+ const word=context.matchBefore(/[\\w]+/);
  if(!word||word.from===word.to&&!context.explicit)return null;
- const prefix=word.text.split('.').pop().toLowerCase();
- return {from:word.from,options:completions.filter(item=>item.label.toLowerCase().startsWith(prefix)).slice(0,30),validFor:/[\w]*/};
+ const prefix=word.text.toLowerCase();
+ const userSymbols=collectUserSymbols(context.state.doc.toString());
+ const options=[...userSymbols,...completions]
+  .filter(item=>item.label.toLowerCase().startsWith(prefix))
+  .sort((a,b)=>{
+   const au=userSymbols.includes(a)?0:1,bu=userSymbols.includes(b)?0:1;
+   return au-bu||a.label.localeCompare(b.label);
+  });
+ return {from:word.from,options:options.slice(0,40),validFor:/[\\w]*/};
 }
 renderWorkspace();
 const editor=new EditorView({
