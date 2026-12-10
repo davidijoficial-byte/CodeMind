@@ -55,9 +55,13 @@ workflows:
           cd "$CM_BUILD_DIR/build/ipa"
           /usr/bin/zip -qry "$CM_BUILD_DIR/build/CodeMind-unsigned.ipa" Payload
           /usr/bin/unzip -t "$CM_BUILD_DIR/build/CodeMind-unsigned.ipa"
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$CM_BUILD_DIR/build/CodeMind-unsigned.ipa" "$CM_BUILD_DIR/build/CodeMind-iOS.zip"
+          /usr/bin/unzip -t "$CM_BUILD_DIR/build/CodeMind-iOS.zip"
           echo "IPA creada: $CM_BUILD_DIR/build/CodeMind-unsigned.ipa"
+          echo "ZIP creado: $CM_BUILD_DIR/build/CodeMind-iOS.zip"
 
     artifacts:
+      - build/CodeMind-iOS.zip
       - build/CodeMind-unsigned.ipa
       - build/xcodebuild.log
       - build/DerivedData/Build/Products/Release-iphoneos/CodeMind.app
