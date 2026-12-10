@@ -1,30 +1,38 @@
 # CodeMind
 
-Primera versión web instalable de CodeMind, editor Python con estética negra y violeta.
+Editor de Python con estética negra y violeta. La versión web es el entorno de pruebas; el objetivo de producto es una aplicación para iOS.
 
-## Funciones iniciales
-- Editor con resaltado de sintaxis Python (CodeMirror 6).
-- Autocompletado local de palabras clave, funciones integradas, módulos y estructuras habituales de Python.
-- Asistente de IA local: en Safari utiliza WebLLM/WebGPU cuando es compatible; en la app iOS nativa se conecta al modelo de Apple mediante Foundation Models.
-- Gestor local de proyectos y archivos Python: crear proyectos, crear archivos, cambiar entre ellos, renombrarlos y eliminarlos.
+## Funciones
+- Editor Python con resaltado de sintaxis mediante CodeMirror 6.
+- Autocompletado local de palabras clave, funciones integradas, módulos y estructuras habituales.
+- Asistente de IA: WebLLM/WebGPU en Safari compatible y puente a Foundation Models en la app iOS nativa.
+- Gestor local de proyectos y archivos Python: crear, cambiar, renombrar y eliminar proyectos y archivos.
 - Consola de salida y errores.
 - Ejecución local con Pyodide en un Web Worker.
-- Guardado automático de proyectos y archivos en el almacenamiento local del navegador.
+- Guardado automático en el almacenamiento local del navegador.
 - Abrir y guardar archivos `.py`.
 - Diseño adaptable a iPhone.
 
-## Probar
-Publica el repositorio con GitHub Pages y abre la URL desde Safari. La primera carga necesita Internet para descargar CodeMirror y Pyodide. El código Python se ejecuta en el dispositivo y no se envía a un servicio remoto.
+## Probar la versión web
+Abre [CodeMind Web](https://davidijoficial-byte.github.io/CodeMind/) desde Safari. La primera carga necesita Internet para descargar CodeMirror y Pyodide. El código Python se ejecuta en el dispositivo y no se envía a un servicio remoto.
 
-## Estado de las plataformas
-La versión web sigue siendo el entorno de pruebas. Se ha iniciado una aplicación iOS nativa en `ios/`, con un puente para usar Foundation Models en el dispositivo. La compilación nativa todavía está en validación y no hay una IPA firmada lista para instalar. La ejecución de Python y las bibliotecas disponibles dependen de Pyodide/WebAssembly.
+## Aplicación iOS
+La base nativa SwiftUI está en `ios/`. Actualmente aloja la interfaz web en WKWebView y conecta el asistente con Apple Foundation Models cuando el modelo local está disponible en el dispositivo.
 
-## Próximas fases
-1. Mejorar la experiencia móvil del editor y gestión de proyectos.
-2. Añadir autocompletado contextual sin IA.
-3. Validar la integración nativa con Foundation Models y estudiar Core AI para modelos de código especializados.
-4. Integrar los recursos web en el paquete iOS y preparar firma para generar una IPA instalable.
+- El editor y el runtime Python todavía son componentes web.
+- La interfaz se carga desde GitHub Pages, por lo que la app necesita Internet y aún no es autónoma sin conexión.
+- Foundation Models depende de la compatibilidad y disponibilidad que determine Apple.
+- La IA local no requiere una API key ni cobra por consulta cuando el modelo está disponible.
+
+## Compilar para iPhone
+
+Hay dos opciones preparadas:
+
+1. **Codemagic:** el archivo `codemagic.yaml` de la raíz crea una IPA sin firma llamada `CodeMind-unsigned.ipa`, lista para importarla en SideStore.
+2. **GitHub Actions:** el workflow [Build CodeMind iOS](https://github.com/davidijoficial-byte/CodeMind/actions/workflows/ios-build.yml) compila la app para iPhone y simulador y publica la IPA sin firma como artefacto.
+
+La IPA se genera sin certificado ni perfil de distribución. SideStore debe importarla y firmarla en el iPhone con el Apple ID del usuario. La compilación aún debe completarse y validarse en el servicio de CI antes de considerar la IPA lista para instalar.
 
 ## Documentación
-
-Consulta [la documentación del primer prototipo](docs/PROTOTIPO_1.md) para conocer su arquitectura, funciones, limitaciones, pruebas y siguientes fases.
+- [Configuración y estado de la app iOS](ios/README.md)
+- [Arquitectura del primer prototipo web](docs/PROTOTIPO_1.md)
