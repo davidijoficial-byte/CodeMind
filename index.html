@@ -30,6 +30,13 @@
     .cm-tooltip{background:#171023!important;border:1px solid #7040a8!important;color:#eadcff!important}.cm-tooltip-autocomplete ul li{padding:5px 8px}.cm-tooltip-autocomplete ul li[aria-selected]{background:#542b78!important;color:#fff!important}.cm-completionLabel{color:#eadcff}.cm-completionDetail{color:#b78be9!important}
     .console-head{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 8px}.console-head strong{font-size:13px;letter-spacing:.3px}.console-head small{color:var(--muted)}
     #console{min-height:120px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0e0a15;border:1px solid var(--line);border-radius:12px;padding:13px;color:#d7b7ff;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+    .ai-panel{margin:18px 0 12px;padding:14px;border:1px solid #553477;border-radius:14px;background:linear-gradient(145deg,#160e22,#0e0a15)}
+    .ai-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}.ai-mark{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:#7c3aed33;color:#d8b4fe;font-size:17px}
+    .ai-title{font-size:14px;font-weight:800}.ai-subtitle{font-size:10px;color:#b78be9;letter-spacing:1px;margin-top:2px}
+    .ai-copy{font-size:12px;line-height:1.55;color:#bfb0cc;margin:8px 0 12px}
+    .ai-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ai-actions button{flex:1}
+    #aiResult{margin-top:11px;padding:10px;border-radius:10px;background:#09070f;border:1px solid var(--line);font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#cbb5e5;white-space:pre-wrap;overflow-wrap:anywhere;min-height:40px}
+    .ai-note{font-size:10px;color:#92839f;margin-top:8px;line-height:1.5}
     .hint{color:var(--muted);font-size:11px;line-height:1.5;margin:12px 3px}.foot{margin-top:22px;text-align:center;color:#75677f;font-size:10px;letter-spacing:.7px}
     @media(max-width:520px){.selectors{grid-template-columns:1fr}.toolbar button,.toolbar .file-label{flex:1;text-align:center}.project-actions button{font-size:11px;padding:9px 7px}}
     @media(min-width:700px){.app{padding:26px 24px}.cm-editor,.cm-scroller{min-height:470px}#editor{min-height:470px}.project-panel{display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px}.project-panel .panel-title{grid-column:1/-1;margin-bottom:-3px}.selectors{margin:0}.project-actions{margin:0}}
@@ -73,6 +80,13 @@
   <div id="editor"></div>
   <div class="console-head"><strong>CONSOLA</strong><small id="runtimeState">Motor Python pendiente</small></div>
   <div id="console">Pulsa «Ejecutar» para iniciar el motor Python. La primera carga necesita conexión a Internet.</div>
+  <section class="ai-panel">
+    <div class="ai-head"><div class="ai-mark">✦</div><div><div class="ai-title">Asistente IA local</div><div class="ai-subtitle">PRIVADO · EN EL DISPOSITIVO</div></div></div>
+    <p class="ai-copy">Estamos preparando el asistente de programación para que funcione directamente en tu iPhone. Primero comprobaremos si el navegador puede utilizar la GPU y qué recursos expone el dispositivo.</p>
+    <div class="ai-actions"><button class="primary" id="checkAI">Comprobar compatibilidad</button></div>
+    <div id="aiResult">Diagnóstico pendiente. Pulsa «Comprobar compatibilidad».</div>
+    <div class="ai-note">Esta prueba no descarga ningún modelo ni consume consultas. La compatibilidad de GPU es necesaria, pero no garantiza por sí sola que un modelo concreto pueda ejecutarse.</div>
+  </section>
   <p class="hint">CodeMind ofrece sugerencias de Python mientras escribes. Los proyectos y archivos se guardan en el almacenamiento local de este navegador. El código se ejecuta en el dispositivo mediante Pyodide; no se envía a una API de IA.</p>
   <div class="foot">CODEMIND · THINK IN CODE</div>
 </div>
@@ -249,6 +263,43 @@ function execute(){saveCurrent();if(!ready){busy=true;boot();$('run').disabled=t
 $('run').addEventListener('click',execute);
 $('stop').addEventListener('click',()=>{if(worker)worker.terminate();worker=null;ready=false;busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Ejecución detenida');$('runtimeState').textContent='Motor detenido';log('\nEjecución detenida por el usuario.','system')});
 $('save').addEventListener('click',()=>{saveCurrent();const blob=new Blob([editor.state.doc.toString()],{type:'text/x-python;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=workspace.activeFile;a.click();URL.revokeObjectURL(url)});
+async function checkLocalAI(){
+ const button=$('checkAI'),result=$('aiResult');
+ button.disabled=true;button.textContent='Comprobando…';
+ result.textContent='Comprobando WebGPU y almacenamiento local…';
+ const lines=[];
+ try{
+  if(!('gpu' in navigator)){lines.push('WebGPU: no disponible en este navegador.');}
+  else{
+   const adapter=await navigator.gpu.requestAdapter();
+   if(!adapter){lines.push('WebGPU: existe, pero no se ha podido obtener un adaptador GPU.');}
+   else{
+    lines.push('WebGPU: disponible.');
+    const info=adapter.info||{};
+    if(info.vendor)lines.push('Fabricante GPU: '+info.vendor);
+    if(info.architecture)lines.push('Arquitectura: '+info.architecture);
+    if(info.description)lines.push('GPU: '+info.description);
+    lines.push('shader-f16: '+(adapter.features.has('shader-f16')?'sí':'no'));
+    lines.push('Límite máximo de búfer: '+Math.round((adapter.limits.maxBufferSize||0)/1024/1024)+' MB');
+    lines.push('Memoria GPU libre: el navegador no facilita una cifra fiable.');
+   }
+  }
+ }catch(error){lines.push('Error al consultar WebGPU: '+String(error));}
+ try{
+  if(navigator.storage?.estimate){
+   const estimate=await navigator.storage.estimate();
+   const quota=estimate.quota||0,usage=estimate.usage||0;
+   lines.push('Almacenamiento web disponible aprox.: '+(quota?((quota-usage)/1024/1024/1024).toFixed(2)+' GB':'no indicado'));
+   lines.push('Almacenamiento usado por sitios: '+(usage?(usage/1024/1024).toFixed(0)+' MB':'no indicado'));
+  }else lines.push('Almacenamiento: estimación no disponible.');
+ }catch(error){lines.push('No se pudo consultar el almacenamiento: '+String(error));}
+ if(navigator.deviceMemory)lines.push('RAM aproximada comunicada por navegador: '+navigator.deviceMemory+' GB');
+ else lines.push('RAM: Safari no expone una estimación.');
+ lines.push('Resultado: diagnóstico orientativo; falta probar la carga real del modelo.');
+ result.textContent=lines.join('\n');
+ button.disabled=false;button.textContent='Volver a comprobar';
+}
+$('checkAI').addEventListener('click',checkLocalAI);
 $('openFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const text=await file.text();const p=currentProject();let name=safeName(file.name,'importado.py');if(!name.endsWith('.py'))name+='.py';if(p.files[name]!==undefined)name='importado_'+Date.now()+'.py';saveCurrent();p.files[name]=text;workspace.activeFile=name;renderWorkspace();switchDocument(text);persist();e.target.value=''});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
