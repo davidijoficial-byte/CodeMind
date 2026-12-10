@@ -39,6 +39,7 @@
     .ai-note{font-size:10px;color:#92839f;margin-top:8px;line-height:1.5}
 
     .ai-chat{display:grid;gap:8px;margin-top:12px}.ai-chat textarea{width:100%;min-height:78px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:#09070f;color:#eadcff;padding:11px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.ai-chat button{width:100%}.ai-chat-log{display:grid;gap:8px;max-height:300px;overflow:auto}.ai-msg{padding:10px 11px;border-radius:10px;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.ai-msg.user{background:#28183a;border:1px solid #553477}.ai-msg.assistant{background:#0b0911;border:1px solid var(--line);color:#e1d1f2}.ai-msg.system{background:#171023;color:#bba8cc;font-size:11px}
+    .ai-proposal{display:none;border:1px solid #7040a8;border-radius:11px;background:#0a0710;padding:11px;margin-top:8px}.ai-proposal.visible{display:block}.ai-proposal-head{font-size:11px;font-weight:800;color:#d8b4fe;margin-bottom:8px}.ai-proposal-code{max-height:260px;overflow:auto;white-space:pre;tab-size:4;background:#050409;border:1px solid #30213f;border-radius:8px;padding:10px;color:#e3ccff;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}.ai-proposal-actions{display:flex;gap:8px;margin-top:9px}.ai-proposal-actions button{flex:1}
     .hint{color:var(--muted);font-size:11px;line-height:1.5;margin:12px 3px}.foot{margin-top:22px;text-align:center;color:#75677f;font-size:10px;letter-spacing:.7px}
     @media(max-width:520px){.selectors{grid-template-columns:1fr}.toolbar button,.toolbar .file-label{flex:1;text-align:center}.project-actions button{font-size:11px;padding:9px 7px}}
     @media(min-width:700px){.app{padding:26px 24px}.cm-editor,.cm-scroller{min-height:470px}#editor{min-height:470px}.project-panel{display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px}.project-panel .panel-title{grid-column:1/-1;margin-bottom:-3px}.selectors{margin:0}.project-actions{margin:0}}
@@ -90,6 +91,7 @@
     <div class="ai-note">La primera carga descarga el modelo y necesita Internet. Después se reutiliza la caché del navegador cuando Safari la conserva. La generación se realiza localmente, sin API ni coste por consulta. El modelo es pequeño y puede cometer errores.</div>
     <div class="ai-chat">
       <div class="ai-chat-log" id="aiChatLog"><div class="ai-msg system">La IA todavía no está cargada. Pulsa «Cargar IA local» para descargar el modelo una primera vez.</div></div>
+      <div class="ai-proposal" id="aiProposal"><div class="ai-proposal-head">VISTA PREVIA · CAMBIOS PROPUESTOS</div><pre class="ai-proposal-code" id="aiProposalCode"></pre><div class="ai-proposal-actions"><button class="primary" id="applyAIProposal">Aplicar cambios</button><button id="discardAIProposal">Descartar</button></div></div>
       <textarea id="aiPrompt" placeholder="Pregúntame sobre tu código Python…"></textarea>
       <div class="ai-actions"><button class="primary" id="loadAI">Cargar IA local</button><button id="sendAI" disabled>Enviar pregunta</button></div>
     </div>
@@ -312,7 +314,45 @@ let localEngine=null,localModelLoading=false,chatHistory=[];
 const LOCAL_MODEL='Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC';
 function addAIMessage(text,kind='assistant'){const node=document.createElement('div');node.className='ai-msg '+kind;node.textContent=text;$('aiChatLog').append(node);$('aiChatLog').scrollTop=$('aiChatLog').scrollHeight;return node;}
 async function loadLocalModel(){if(localEngine||localModelLoading)return;localModelLoading=true;const button=$('loadAI');button.disabled=true;button.textContent='Preparando…';$('aiResult').textContent='Preparando el motor WebLLM…';try{if(!navigator.gpu)throw new Error('Safari no expone WebGPU en este momento.');const webllm=await import('https://esm.run/@mlc-ai/web-llm');localEngine=await webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:(p)=>{$('aiResult').textContent=p.text||('Carga del modelo: '+Math.round((p.progress||0)*100)+'%');button.textContent='Descargando modelo…';}},{context_window_size:1024});$('aiResult').textContent='Modelo cargado correctamente. La IA funciona en este dispositivo.';button.textContent='IA local preparada';button.disabled=true;$('sendAI').disabled=false;addAIMessage('Ya estoy funcionando en local. Puedes preguntarme sobre el código abierto en el editor.','system');}catch(error){localEngine=null;button.disabled=false;button.textContent='Reintentar carga';$('aiResult').textContent='No se pudo cargar el modelo: '+(error?.message||String(error))+'\nPuedes volver a intentarlo. Si Safari cierra la pestaña, el modelo supera los recursos disponibles para esta sesión.';addAIMessage('No se pudo iniciar el modelo. '+(error?.message||String(error)),'system');}finally{localModelLoading=false;}}
-async function askLocalAI(){const prompt=$('aiPrompt').value.trim();if(!prompt||!localEngine)return;const send=$('sendAI');send.disabled=true;addAIMessage(prompt,'user');$('aiPrompt').value='';const code=editor.state.doc.toString().slice(-8000);const system='Eres el asistente de programación integrado en CodeMind. Responde en español claro. Ayuda con Python, explica errores y propone soluciones prácticas. El usuario está trabajando en el editor. Analiza el código que se incluye como contexto y no inventes ejecuciones ni resultados. Si falta información, dilo.';chatHistory.push({role:'user',content:'Código actual del editor:\n'+code+'\n\nPregunta: '+prompt});chatHistory=chatHistory.slice(-6);const messages=[{role:'system',content:system},...chatHistory];const answer=addAIMessage('Pensando…','assistant');try{const result=await localEngine.chat.completions.create({messages,temperature:0.25,max_tokens:220});const reply=result.choices?.[0]?.message?.content||'No se ha recibido respuesta.';answer.textContent=reply;chatHistory.push({role:'assistant',content:reply});chatHistory=chatHistory.slice(-6);}catch(error){answer.textContent='Error al generar respuesta: '+(error?.message||String(error));}finally{send.disabled=false;}}
+let pendingAIProposal=null;
+function hideAIProposal(){pendingAIProposal=null;$('aiProposal').classList.remove('visible');$('aiProposalCode').textContent='';}
+function showAIProposal(code){pendingAIProposal=code;$('aiProposalCode').textContent=code;$('aiProposal').classList.add('visible');$('aiProposal').scrollIntoView({behavior:'smooth',block:'nearest'});}
+$('applyAIProposal').addEventListener('click',()=>{if(typeof pendingAIProposal!=='string')return;const changes={from:0,to:editor.state.doc.length,insert:pendingAIProposal};editor.dispatch({changes});saveCurrent();hideAIProposal();addAIMessage('Cambios aplicados al editor. Puedes ejecutarlos o seguir modificándolos.','system');});
+$('discardAIProposal').addEventListener('click',()=>{hideAIProposal();addAIMessage('Propuesta descartada. Tu código no se ha modificado.','system');});
+async function askLocalAI(){
+ const prompt=$('aiPrompt').value.trim();if(!prompt||!localEngine)return;
+ const send=$('sendAI');send.disabled=true;hideAIProposal();addAIMessage(prompt,'user');$('aiPrompt').value='';
+ const code=editor.state.doc.toString();
+ const selection=editor.state.selection.main;
+ const selected=selection.from!==selection.to?editor.state.sliceDoc(selection.from,selection.to):null;
+ const contextCode=selected||code;
+ const scope=selected?'Fragmento seleccionado (la propuesta sustituirá únicamente esta selección)':'Archivo completo (la propuesta sustituirá el contenido completo del editor)';
+ const system='Eres el asistente de programación integrado en CodeMind. Responde siempre en español claro. Explica brevemente tu solución. Si el usuario pide modificar, corregir, ampliar o crear código, debes generar una propuesta completa y aplicable, no un fragmento suelto. Después de la explicación, escribe exactamente los marcadores [[CODEMIND_PROPOSAL_START]] y [[CODEMIND_PROPOSAL_END]] en líneas separadas, y entre ellos incluye el código completo actualizado dentro de un bloque markdown de Python. No escribas nada dentro de los marcadores salvo ese bloque de código. Si el usuario solo pide una explicación y no solicita cambios, no incluyas esos marcadores. Nunca afirmes que has modificado el editor: solo preparas una vista previa que el usuario debe aceptar. No inventes ejecuciones ni resultados. Si el contexto es insuficiente para generar un reemplazo seguro, pide aclaraciones y no generes marcadores.';
+ chatHistory.push({role:'user',content:'Ámbito del cambio: '+scope+'\nCódigo de contexto:\n'+contextCode.slice(-4200)+'\n\nPetición: '+prompt});
+ chatHistory=chatHistory.slice(-4);
+ const messages=[{role:'system',content:system},...chatHistory];
+ const answer=addAIMessage('Pensando…','assistant');
+ try{
+  const result=await localEngine.chat.completions.create({messages,temperature:0.2,max_tokens:600});
+  const reply=(result.choices&&result.choices[0]&&result.choices[0].message&&result.choices[0].message.content)||'No se ha recibido respuesta.';
+  const markerStart='[[CODEMIND_PROPOSAL_START]]',markerEnd='[[CODEMIND_PROPOSAL_END]]';
+  const a=reply.indexOf(markerStart),b=reply.indexOf(markerEnd);
+  if(a!==-1&&b>a){
+   const explanation=reply.slice(0,a).trim();
+   const raw=reply.slice(a+markerStart.length,b).trim();
+   const fence=String.fromCharCode(96).repeat(3);
+   const open=raw.indexOf(fence),close=open===-1?-1:raw.indexOf(fence,open+3);
+   const proposed=(open!==-1&&close>open?raw.slice(open+3,close).replace(/^python\s*/i,''):raw).trim();
+   answer.textContent=explanation||'La IA ha preparado una propuesta de código. Revísala antes de aplicarla.';
+   if(proposed)showAIProposal(proposed);
+   else answer.textContent+=' No se ha podido extraer el código; el editor sigue intacto.';
+  }else{
+   answer.textContent=reply.replaceAll(markerStart,'').replaceAll(markerEnd,'').trim();
+  }
+  chatHistory.push({role:'assistant',content:reply});chatHistory=chatHistory.slice(-4);
+ }catch(error){answer.textContent='Error al generar respuesta: '+(error&&error.message?error.message:String(error));}
+ finally{send.disabled=false;}
+}
 $('loadAI').addEventListener('click',loadLocalModel);$('sendAI').addEventListener('click',askLocalAI);$('aiPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();askLocalAI();}});
 
 $('openFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const text=await file.text();const p=currentProject();let name=safeName(file.name,'importado.py');if(!name.endsWith('.py'))name+='.py';if(p.files[name]!==undefined)name='importado_'+Date.now()+'.py';saveCurrent();p.files[name]=text;workspace.activeFile=name;renderWorkspace();switchDocument(text);persist();e.target.value=''});
