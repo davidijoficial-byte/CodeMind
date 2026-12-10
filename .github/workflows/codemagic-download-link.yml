@@ -1,0 +1,36 @@
+name: Package CodeMind IPA for download
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/codemagic-download-link.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package-ipa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download existing CodeMind IPA from Codemagic
+        run: |
+          set -euo pipefail
+          ARTIFACT_URL='https://api.codemagic.io/artifacts/.eJwVwclygjAAANB_8c6MTVgPPSRENpFFQIQLQxJBZBERU-vXd_repkX_8GK_fxlFvBYwGUAxohYeVmv_EqH_yBv7yMds_8TeDviwtsJOeYh1tsYPLLrtOSgpPetVI-_mqAf3YRFUlQYiTwLIX8bWj-PXFbfGwwnsPshZlU4ZAM6CPLOdDC5jUJvK7WhZDtP1Uw-Zl6-ZKlX-Si2GsnLJceTo_Q9IJ_PEUDnzQqlIHG4lHPn3wGsiNx2Xp8E5Sb1JqO8QDkDT4kW5RoNaIFlbzEMgAL7kJvBNpumxFJyt-4HM2GiImnN06y4lRCB06WlN3EwUave5Vtmcup8L0bUnYevRKZAiBppErLYB-t78AfVwZZA.K2yM98cpChFC02P4w5w7AzCsQjX4'
+          mkdir -p dist
+          curl --fail-with-body --location --retry 3 --silent --show-error "$ARTIFACT_URL" -o dist/CodeMind-iOS.ipa
+          test -s dist/CodeMind-iOS.ipa
+          file dist/CodeMind-iOS.ipa
+          zip -j CodeMind-iOS.zip dist/CodeMind-iOS.ipa
+          test -s CodeMind-iOS.zip
+          unzip -t CodeMind-iOS.zip
+          echo "IPA downloaded and packaged successfully." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ZIP as downloadable GitHub artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CodeMind-iOS-ZIP
+          path: CodeMind-iOS.zip
+          if-no-files-found: error
+          retention-days: 7
