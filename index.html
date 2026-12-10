@@ -366,7 +366,7 @@ window.receiveNativeAIResponse=function(payload){
  }
  if(raw){
   const fence=String.fromCharCode(96).repeat(3),open=raw.indexOf(fence),close=open===-1?-1:raw.indexOf(fence,open+3);
-  const proposed=(open!==-1&&close>open?raw.slice(open+3,close).replace(/^python\\s*/i,''):raw).trim();
+  const proposed=(open!==-1&&close>open?raw.slice(open+3,close).replace(/^python\s*/i,''):raw).trim();
   pending.answer.textContent=explanation||'La IA nativa ha preparado una propuesta. Revísala antes de aplicarla.';
   if(proposed)showAIProposal(proposed,pending.code,pending.from,pending.to);
   else pending.answer.textContent+=' No se pudo extraer el código; el editor sigue intacto.';
