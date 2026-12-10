@@ -37,6 +37,8 @@
     .ai-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ai-actions button{flex:1}
     #aiResult{margin-top:11px;padding:10px;border-radius:10px;background:#09070f;border:1px solid var(--line);font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#cbb5e5;white-space:pre-wrap;overflow-wrap:anywhere;min-height:40px}
     .ai-note{font-size:10px;color:#92839f;margin-top:8px;line-height:1.5}
+
+    .ai-chat{display:grid;gap:8px;margin-top:12px}.ai-chat textarea{width:100%;min-height:78px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:#09070f;color:#eadcff;padding:11px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.ai-chat button{width:100%}.ai-chat-log{display:grid;gap:8px;max-height:300px;overflow:auto}.ai-msg{padding:10px 11px;border-radius:10px;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.ai-msg.user{background:#28183a;border:1px solid #553477}.ai-msg.assistant{background:#0b0911;border:1px solid var(--line);color:#e1d1f2}.ai-msg.system{background:#171023;color:#bba8cc;font-size:11px}
     .hint{color:var(--muted);font-size:11px;line-height:1.5;margin:12px 3px}.foot{margin-top:22px;text-align:center;color:#75677f;font-size:10px;letter-spacing:.7px}
     @media(max-width:520px){.selectors{grid-template-columns:1fr}.toolbar button,.toolbar .file-label{flex:1;text-align:center}.project-actions button{font-size:11px;padding:9px 7px}}
     @media(min-width:700px){.app{padding:26px 24px}.cm-editor,.cm-scroller{min-height:470px}#editor{min-height:470px}.project-panel{display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px}.project-panel .panel-title{grid-column:1/-1;margin-bottom:-3px}.selectors{margin:0}.project-actions{margin:0}}
@@ -85,7 +87,13 @@
     <p class="ai-copy">Estamos preparando el asistente de programación para que funcione directamente en tu iPhone. Primero comprobaremos si el navegador puede utilizar la GPU y qué recursos expone el dispositivo.</p>
     <div class="ai-actions"><button class="primary" id="checkAI">Comprobar compatibilidad</button></div>
     <div id="aiResult">Diagnóstico pendiente. Pulsa «Comprobar compatibilidad».</div>
-    <div class="ai-note">Esta prueba no descarga ningún modelo ni consume consultas. La compatibilidad de GPU es necesaria, pero no garantiza por sí sola que un modelo concreto pueda ejecutarse.</div>
+    <div class="ai-note">La primera carga descarga el modelo y necesita Internet. Después se reutiliza la caché del navegador cuando Safari la conserva. La generación se realiza localmente, sin API ni coste por consulta. El modelo es pequeño y puede cometer errores.</div>
+    <div class="ai-chat">
+      <div class="ai-chat-log" id="aiChatLog"><div class="ai-msg system">La IA todavía no está cargada. Pulsa «Cargar IA local» para descargar el modelo una primera vez.</div></div>
+      <textarea id="aiPrompt" placeholder="Pregúntame sobre tu código Python…"></textarea>
+      <div class="ai-actions"><button class="primary" id="loadAI">Cargar IA local</button><button id="sendAI" disabled>Enviar pregunta</button></div>
+    </div>
+
   </section>
   <p class="hint">CodeMind ofrece sugerencias de Python mientras escribes. Los proyectos y archivos se guardan en el almacenamiento local de este navegador. El código se ejecuta en el dispositivo mediante Pyodide; no se envía a una API de IA.</p>
   <div class="foot">CODEMIND · THINK IN CODE</div>
@@ -300,6 +308,13 @@ async function checkLocalAI(){
  button.disabled=false;button.textContent='Volver a comprobar';
 }
 $('checkAI').addEventListener('click',checkLocalAI);
+let localEngine=null,localModelLoading=false,chatHistory=[];
+const LOCAL_MODEL='Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC';
+function addAIMessage(text,kind='assistant'){const node=document.createElement('div');node.className='ai-msg '+kind;node.textContent=text;$('aiChatLog').append(node);$('aiChatLog').scrollTop=$('aiChatLog').scrollHeight;return node;}
+async function loadLocalModel(){if(localEngine||localModelLoading)return;localModelLoading=true;const button=$('loadAI');button.disabled=true;button.textContent='Preparando…';$('aiResult').textContent='Preparando el motor WebLLM…';try{if(!navigator.gpu)throw new Error('Safari no expone WebGPU en este momento.');const webllm=await import('https://esm.run/@mlc-ai/web-llm');localEngine=await webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:(p)=>{$('aiResult').textContent=p.text||('Carga del modelo: '+Math.round((p.progress||0)*100)+'%');button.textContent='Descargando modelo…';}},{context_window_size:1024});$('aiResult').textContent='Modelo cargado correctamente. La IA funciona en este dispositivo.';button.textContent='IA local preparada';button.disabled=true;$('sendAI').disabled=false;addAIMessage('Ya estoy funcionando en local. Puedes preguntarme sobre el código abierto en el editor.','system');}catch(error){localEngine=null;button.disabled=false;button.textContent='Reintentar carga';$('aiResult').textContent='No se pudo cargar el modelo: '+(error?.message||String(error))+'\nPuedes volver a intentarlo. Si Safari cierra la pestaña, el modelo supera los recursos disponibles para esta sesión.';addAIMessage('No se pudo iniciar el modelo. '+(error?.message||String(error)),'system');}finally{localModelLoading=false;}}
+async function askLocalAI(){const prompt=$('aiPrompt').value.trim();if(!prompt||!localEngine)return;const send=$('sendAI');send.disabled=true;addAIMessage(prompt,'user');$('aiPrompt').value='';const code=editor.state.doc.toString().slice(-8000);const system='Eres el asistente de programación integrado en CodeMind. Responde en español claro. Ayuda con Python, explica errores y propone soluciones prácticas. El usuario está trabajando en el editor. Analiza el código que se incluye como contexto y no inventes ejecuciones ni resultados. Si falta información, dilo.';chatHistory.push({role:'user',content:'Código actual del editor:\n'+code+'\n\nPregunta: '+prompt});chatHistory=chatHistory.slice(-6);const messages=[{role:'system',content:system},...chatHistory];const answer=addAIMessage('Pensando…','assistant');try{const result=await localEngine.chat.completions.create({messages,temperature:0.25,max_tokens:220});const reply=result.choices?.[0]?.message?.content||'No se ha recibido respuesta.';answer.textContent=reply;chatHistory.push({role:'assistant',content:reply});chatHistory=chatHistory.slice(-6);}catch(error){answer.textContent='Error al generar respuesta: '+(error?.message||String(error));}finally{send.disabled=false;}}
+$('loadAI').addEventListener('click',loadLocalModel);$('sendAI').addEventListener('click',askLocalAI);$('aiPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();askLocalAI();}});
+
 $('openFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const text=await file.text();const p=currentProject();let name=safeName(file.name,'importado.py');if(!name.endsWith('.py'))name+='.py';if(p.files[name]!==undefined)name='importado_'+Date.now()+'.py';saveCurrent();p.files[name]=text;workspace.activeFile=name;renderWorkspace();switchDocument(text);persist();e.target.value=''});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
