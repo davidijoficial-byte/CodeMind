@@ -194,16 +194,14 @@ function inferTypes(source){
  return {types,classMethods,imports};
 }
 function pythonCompletion(context){
- const word=context.matchBefore(/[\w]*/);
- if(!word||word.from===word.to&&!context.explicit)return null;
- const source=context.state.doc.toString();
  const line=context.state.doc.lineAt(context.pos);
  const before=line.text.slice(0,context.pos-line.from);
- const receiver=before.match(/([A-Za-z_]\w*)\s*\.\s*[\w]*$/);
- const inferred=inferTypes(source);
- let contextual=[];
+ const receiver=before.match(/([A-Za-z_]\w*)\s*\.\s*([\w]*)$/);
+ const word=context.matchBefore(/[\w]*/);
  if(receiver){
+  const inferred=inferTypes(context.state.doc.toString());
   const name=receiver[1],type=inferred.types.get(name);
+  let contextual=[];
   if(type?.startsWith('class:')){
    const methods=inferred.classMethods.get(type.slice(6))||[];
    contextual=methods.filter(x=>x!=='__init__').map(label=>({label,type:'method',detail:'Método de '+type.slice(6)}));
@@ -212,11 +210,17 @@ function pythonCompletion(context){
   }else if(inferred.imports.has(name)&&moduleMembers[name]){
    contextual=moduleMembers[name].map(label=>({label,type:'property',detail:'Miembro de '+name}));
   }
+  const prefix=receiver[2].toLowerCase();
+  const options=contextual.filter(item=>item.label.toLowerCase().startsWith(prefix)).sort((a,b)=>a.label.localeCompare(b.label));
+  if(options.length)return {from:context.pos-receiver[2].length,options:options.slice(0,40),validFor:/[\w]*/};
  }
+ if(!word||word.from===word.to&&!context.explicit)return null;
  const prefix=word.text.toLowerCase();
+ const source=context.state.doc.toString();
  const userSymbols=collectUserSymbols(source);
- const base=[...userSymbols,...completions].filter(item=>item.label.toLowerCase().startsWith(prefix));
- const options=(receiver?contextual:base).filter(item=>item.label.toLowerCase().startsWith(prefix)).sort((a,b)=>a.label.localeCompare(b.label));
+ const options=[...userSymbols,...completions]
+  .filter(item=>item.label.toLowerCase().startsWith(prefix))
+  .sort((a,b)=>a.label.localeCompare(b.label));
  return {from:word.from,options:options.slice(0,40),validFor:/[\w]*/};
 }
 renderWorkspace();
