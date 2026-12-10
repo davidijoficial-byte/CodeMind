@@ -165,43 +165,42 @@ const moduleMembers={
 };
 function inferTypes(source){
  const types=new Map(),classMethods=new Map(),imports=new Set();
- const lines=source.split(/\\r?\\n/);
+ const lines=source.split(/\r?\n/);
  let currentClass=null;
  for(const line of lines){
-  const cls=line.match(/^class\\s+([A-Za-z_]\\w*)/);
+  const cls=line.match(/^class\s+([A-Za-z_]\w*)/);
   if(cls){currentClass=cls[1];classMethods.set(currentClass,[]);continue}
   if(currentClass){
-   if(/^\\S/.test(line)&&line.trim())currentClass=null;
-   else {const method=line.match(/^\\s+def\\s+([A-Za-z_]\\w*)/);if(method)classMethods.get(currentClass)?.push(method[1]);}
+   if(/^\S/.test(line)&&line.trim())currentClass=null;
+   else {const method=line.match(/^\s+def\s+([A-Za-z_]\w*)/);if(method)classMethods.get(currentClass)?.push(method[1]);}
   }
-  const imp=line.match(/^\\s*import\\s+([A-Za-z_]\\w*)/);
-  const from=line.match(/^\\s*from\\s+([A-Za-z_]\\w*)\\s+import/);
+  const imp=line.match(/^\s*import\s+([A-Za-z_]\w*)/);
+  const from=line.match(/^\s*from\s+([A-Za-z_]\w*)\s+import/);
   if(imp)imports.add(imp[1]);if(from)imports.add(from[1]);
-  const assignment=line.match(/^\\s*([A-Za-z_]\\w*)\\s*=\\s*(.+)$/);
+  const assignment=line.match(/^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/);
   if(!assignment)continue;
   const name=assignment[1],expr=assignment[2].trim();
   let type=null;
-  if(/^(['"]).*\\1$/.test(expr)||/^f['"]/.test(expr))type='str';
-  else if(/^\\[/.test(expr))type='list';
-  else if(/^\\{\\s*['"]/.test(expr)||/^\\{\\s*\\w+\\s*:/.test(expr)||/^dict\\s*\\(/.test(expr))type='dict';
-  else if(/^set\\s*\\(/.test(expr)||/^\\{[^:]*\\}$/.test(expr)&&expr!=='{}')type='set';
-  else if(/^\\(.*\\)$/.test(expr)&&expr.includes(',' )||/^tuple\\s*\\(/.test(expr))type='tuple';
-  else if(/^list\\s*\\(/.test(expr))type='list';
-  else if(/^str\\s*\\(/.test(expr))type='str';
-  else if(/^int\\s*\\(/.test(expr))type='int';
-  else if(/^float\\s*\\(/.test(expr))type='float';
-  else {const instance=expr.match(/^([A-Za-z_]\\w*)\\s*\\(/);if(instance&&classMethods.has(instance[1]))type='class:'+instance[1];}
+  if(/^(['"]).*\1$/.test(expr)||/^f['"]/.test(expr))type='str';
+  else if(/^\[/.test(expr)||/^list\s*\(/.test(expr))type='list';
+  else if(/^\{\s*['"]/.test(expr)||/^\{\s*\w+\s*:/.test(expr)||/^dict\s*\(/.test(expr))type='dict';
+  else if(/^set\s*\(/.test(expr)||/^\{[^:]*\}$/.test(expr)&&expr!=='{}')type='set';
+  else if(/^\(.*\)$/.test(expr)&&expr.includes(',')||/^tuple\s*\(/.test(expr))type='tuple';
+  else if(/^str\s*\(/.test(expr))type='str';
+  else if(/^int\s*\(/.test(expr))type='int';
+  else if(/^float\s*\(/.test(expr))type='float';
+  else {const instance=expr.match(/^([A-Za-z_]\w*)\s*\(/);if(instance&&classMethods.has(instance[1]))type='class:'+instance[1];}
   if(type)types.set(name,type);
  }
  return {types,classMethods,imports};
 }
 function pythonCompletion(context){
- const word=context.matchBefore(/[\\w]*/);
+ const word=context.matchBefore(/[\w]*/);
  if(!word||word.from===word.to&&!context.explicit)return null;
  const source=context.state.doc.toString();
  const line=context.state.doc.lineAt(context.pos);
  const before=line.text.slice(0,context.pos-line.from);
- const receiver=before.match(/([A-Za-z_]\\w*)\\s*\\.\\s*[\\w]*$/);
+ const receiver=before.match(/([A-Za-z_]\w*)\s*\.\s*[\w]*$/);
  const inferred=inferTypes(source);
  let contextual=[];
  if(receiver){
@@ -217,12 +216,9 @@ function pythonCompletion(context){
  }
  const prefix=word.text.toLowerCase();
  const userSymbols=collectUserSymbols(source);
- const base=[...userSymbols,...completions]
-  .filter(item=>item.label.toLowerCase().startsWith(prefix));
- const options=(receiver?contextual:base)
-  .filter(item=>item.label.toLowerCase().startsWith(prefix))
-  .sort((a,b)=>a.label.localeCompare(b.label));
- return {from:word.from,options:options.slice(0,40),validFor:/[\\w]*/};
+ const base=[...userSymbols,...completions].filter(item=>item.label.toLowerCase().startsWith(prefix));
+ const options=(receiver?contextual:base).filter(item=>item.label.toLowerCase().startsWith(prefix)).sort((a,b)=>a.label.localeCompare(b.label));
+ return {from:word.from,options:options.slice(0,40),validFor:/[\w]*/};
 }
 renderWorkspace();
 const editor=new EditorView({
