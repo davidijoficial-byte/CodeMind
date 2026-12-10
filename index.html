@@ -316,8 +316,8 @@ function addAIMessage(text,kind='assistant'){const node=document.createElement('
 async function loadLocalModel(){if(localEngine||localModelLoading)return;localModelLoading=true;const button=$('loadAI');button.disabled=true;button.textContent='Preparando…';$('aiResult').textContent='Preparando el motor WebLLM…';try{if(!navigator.gpu)throw new Error('Safari no expone WebGPU en este momento.');const webllm=await import('https://esm.run/@mlc-ai/web-llm');localEngine=await webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:(p)=>{$('aiResult').textContent=p.text||('Carga del modelo: '+Math.round((p.progress||0)*100)+'%');button.textContent='Descargando modelo…';}},{context_window_size:1024});$('aiResult').textContent='Modelo cargado correctamente. La IA funciona en este dispositivo.';button.textContent='IA local preparada';button.disabled=true;$('sendAI').disabled=false;addAIMessage('Ya estoy funcionando en local. Puedes preguntarme sobre el código abierto en el editor.','system');}catch(error){localEngine=null;button.disabled=false;button.textContent='Reintentar carga';$('aiResult').textContent='No se pudo cargar el modelo: '+(error?.message||String(error))+'\nPuedes volver a intentarlo. Si Safari cierra la pestaña, el modelo supera los recursos disponibles para esta sesión.';addAIMessage('No se pudo iniciar el modelo. '+(error?.message||String(error)),'system');}finally{localModelLoading=false;}}
 let pendingAIProposal=null;
 function hideAIProposal(){pendingAIProposal=null;$('aiProposal').classList.remove('visible');$('aiProposalCode').textContent='';}
-function showAIProposal(code){pendingAIProposal=code;$('aiProposalCode').textContent=code;$('aiProposal').classList.add('visible');$('aiProposal').scrollIntoView({behavior:'smooth',block:'nearest'});}
-$('applyAIProposal').addEventListener('click',()=>{if(typeof pendingAIProposal!=='string')return;const changes={from:0,to:editor.state.doc.length,insert:pendingAIProposal};editor.dispatch({changes});saveCurrent();hideAIProposal();addAIMessage('Cambios aplicados al editor. Puedes ejecutarlos o seguir modificándolos.','system');});
+function showAIProposal(code,baseDoc,from,to){pendingAIProposal={code,baseDoc,from,to};$('aiProposalCode').textContent=code;$('aiProposal').classList.add('visible');$('aiProposal').scrollIntoView({behavior:'smooth',block:'nearest'});}
+$('applyAIProposal').addEventListener('click',()=>{if(!pendingAIProposal)return;if(editor.state.doc.toString()!==pendingAIProposal.baseDoc){hideAIProposal();addAIMessage('El código ha cambiado desde que se creó esta propuesta. La he descartado para no sobrescribir tus cambios. Vuelve a pedirla.','system');return;}const p=pendingAIProposal;editor.dispatch({changes:{from:p.from,to:p.to,insert:p.code}});saveCurrent();hideAIProposal();addAIMessage('Cambios aplicados al editor. Puedes ejecutarlos o seguir modificándolos.','system');});
 $('discardAIProposal').addEventListener('click',()=>{hideAIProposal();addAIMessage('Propuesta descartada. Tu código no se ha modificado.','system');});
 async function askLocalAI(){
  const prompt=$('aiPrompt').value.trim();if(!prompt||!localEngine)return;
@@ -326,6 +326,7 @@ async function askLocalAI(){
  const selection=editor.state.selection.main;
  const selected=selection.from!==selection.to?editor.state.sliceDoc(selection.from,selection.to):null;
  const contextCode=selected||code;
+ const targetFrom=selected?selection.from:0,targetTo=selected?selection.to:code.length;
  const scope=selected?'Fragmento seleccionado (la propuesta sustituirá únicamente esta selección)':'Archivo completo (la propuesta sustituirá el contenido completo del editor)';
  const system='Eres el asistente de programación integrado en CodeMind. Responde siempre en español claro. Explica brevemente tu solución. Si el usuario pide modificar, corregir, ampliar o crear código, debes generar una propuesta completa y aplicable, no un fragmento suelto. Después de la explicación, escribe exactamente los marcadores [[CODEMIND_PROPOSAL_START]] y [[CODEMIND_PROPOSAL_END]] en líneas separadas, y entre ellos incluye el código completo actualizado dentro de un bloque markdown de Python. No escribas nada dentro de los marcadores salvo ese bloque de código. Si el usuario solo pide una explicación y no solicita cambios, no incluyas esos marcadores. Nunca afirmes que has modificado el editor: solo preparas una vista previa que el usuario debe aceptar. No inventes ejecuciones ni resultados. Si el contexto es insuficiente para generar un reemplazo seguro, pide aclaraciones y no generes marcadores.';
  chatHistory.push({role:'user',content:'Ámbito del cambio: '+scope+'\nCódigo de contexto:\n'+contextCode.slice(-4200)+'\n\nPetición: '+prompt});
@@ -344,7 +345,7 @@ async function askLocalAI(){
    const open=raw.indexOf(fence),close=open===-1?-1:raw.indexOf(fence,open+3);
    const proposed=(open!==-1&&close>open?raw.slice(open+3,close).replace(/^python\s*/i,''):raw).trim();
    answer.textContent=explanation||'La IA ha preparado una propuesta de código. Revísala antes de aplicarla.';
-   if(proposed)showAIProposal(proposed);
+   if(proposed)showAIProposal(proposed,code,targetFrom,targetTo);
    else answer.textContent+=' No se ha podido extraer el código; el editor sigue intacto.';
   }else{
    answer.textContent=reply.replaceAll(markerStart,'').replaceAll(markerEnd,'').trim();
