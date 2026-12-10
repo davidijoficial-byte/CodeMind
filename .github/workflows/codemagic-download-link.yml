@@ -14,41 +14,41 @@ jobs:
   package-ipa:
     runs-on: ubuntu-latest
     steps:
-      - name: Create temporary Codemagic download URL and download IPA
+      - name: Download existing IPA from Codemagic
         env:
           CODEMAGIC_API_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
         run: |
           set -euo pipefail
 
           if [ -z "${CODEMAGIC_API_TOKEN:-}" ]; then
-            echo "Missing GitHub secret CODEMAGIC_API_TOKEN in CodeMind repository." >&2
+            echo "Missing GitHub secret CODEMAGIC_API_TOKEN." >&2
             exit 1
           fi
 
           ARTIFACT_URL="https://api.codemagic.io/artifacts/d159952a-8396-46dc-910a-1992ced730d2/beca48ed-cae1-4dda-960f-87b0beff425e/CodeMind-unsigned.ipa"
-          EXPIRES_AT=$(date -u -d "+7 days" +%s)
+          mkdir -p dist
 
-          RESPONSE=$(curl --fail-with-body --silent --show-error \
-            -H "Content-Type: application/json" \
+          HTTP_CODE=$(curl --silent --show-error --location \
             -H "x-auth-token: ${CODEMAGIC_API_TOKEN}" \
-            -d "{\\"expiresAt\\": ${EXPIRES_AT}}" \
-            -X POST "${ARTIFACT_URL}/public-url")
+            -o dist/CodeMind-unsigned.ipa \
+            -w "%{http_code}" \
+            "${ARTIFACT_URL}")
 
-          PUBLIC_URL=$(printf '%s' "$RESPONSE" | jq -r '.url // empty')
-          if [ -z "$PUBLIC_URL" ]; then
-            echo "Codemagic did not return a public download URL." >&2
-            printf '%s\\n' "$RESPONSE" >&2
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Codemagic artifact download returned HTTP $HTTP_CODE." >&2
+            if [ -f dist/CodeMind-unsigned.ipa ]; then
+              head -c 2000 dist/CodeMind-unsigned.ipa >&2 || true
+            fi
             exit 1
           fi
 
-          mkdir -p dist
-          curl --fail-with-body --location --retry 3 --silent --show-error "$PUBLIC_URL" -o dist/CodeMind-unsigned.ipa
           test -s dist/CodeMind-unsigned.ipa
+          file dist/CodeMind-unsigned.ipa
           zip -j CodeMind-iOS.zip dist/CodeMind-unsigned.ipa
           unzip -t CodeMind-iOS.zip
 
           echo "ZIP_READY=CodeMind-iOS.zip" >> "$GITHUB_STEP_SUMMARY"
-          echo "CodeMind IPA downloaded and packaged successfully."
+          echo "Existing CodeMind IPA downloaded and packaged successfully."
 
       - name: Upload ZIP as downloadable GitHub artifact
         uses: actions/upload-artifact@v4
