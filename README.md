@@ -21,3 +21,7 @@ Es un prototipo web, no una app nativa todavía. No incluye aún IA local, depur
 2. Añadir autocompletado contextual sin IA.
 3. Evaluar e integrar un modelo de código local compatible con iOS.
 4. Empaquetar como app iOS nativa cuando la base esté validada.
+
+## Documentación
+
+Consulta [la documentación del primer prototipo](docs/PROTOTIPO_1.md) para conocer su arquitectura, funciones, limitaciones, pruebas y siguientes fases.
