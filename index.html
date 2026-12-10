@@ -310,29 +310,89 @@ async function checkLocalAI(){
  button.disabled=false;button.textContent='Volver a comprobar';
 }
 $('checkAI').addEventListener('click',checkLocalAI);
-let localEngine=null,localModelLoading=false,chatHistory=[];
+let localEngine=null,localModelLoading=false,chatHistory=[],nativeModelReady=false;
 const LOCAL_MODEL='Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC';
 function addAIMessage(text,kind='assistant'){const node=document.createElement('div');node.className='ai-msg '+kind;node.textContent=text;$('aiChatLog').append(node);$('aiChatLog').scrollTop=$('aiChatLog').scrollHeight;return node;}
-async function loadLocalModel(){if(localEngine||localModelLoading)return;localModelLoading=true;const button=$('loadAI');button.disabled=true;button.textContent='Preparando…';$('aiResult').textContent='Preparando el motor WebLLM…';try{if(!navigator.gpu)throw new Error('Safari no expone WebGPU en este momento.');const webllm=await import('https://esm.run/@mlc-ai/web-llm');localEngine=await webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:(p)=>{$('aiResult').textContent=p.text||('Carga del modelo: '+Math.round((p.progress||0)*100)+'%');button.textContent='Descargando modelo…';}},{context_window_size:1024});$('aiResult').textContent='Modelo cargado correctamente. La IA funciona en este dispositivo.';button.textContent='IA local preparada';button.disabled=true;$('sendAI').disabled=false;addAIMessage('Ya estoy funcionando en local. Puedes preguntarme sobre el código abierto en el editor.','system');}catch(error){localEngine=null;button.disabled=false;button.textContent='Reintentar carga';$('aiResult').textContent='No se pudo cargar el modelo: '+(error?.message||String(error))+'\nPuedes volver a intentarlo. Si Safari cierra la pestaña, el modelo supera los recursos disponibles para esta sesión.';addAIMessage('No se pudo iniciar el modelo. '+(error?.message||String(error)),'system');}finally{localModelLoading=false;}}
+async function loadLocalModel(){
+ if(localEngine||localModelLoading||nativeModelReady)return;
+ const button=$('loadAI');
+ if(window.webkit?.messageHandlers?.codeMindAI){
+  if(window.CodeMindNativeAIAvailable===false){
+   $('aiResult').textContent='La IA nativa de Apple no está disponible en este dispositivo o todavía no está preparada. Comprueba Apple Intelligence en Ajustes y vuelve a intentarlo.';
+   addAIMessage('La IA local de Apple no está disponible ahora mismo.','system');
+   return;
+  }
+  nativeModelReady=true;
+  $('aiResult').textContent='IA nativa de Apple preparada. Las consultas se procesan en el iPhone.';
+  button.textContent='IA nativa preparada';
+  button.disabled=true;
+  $('sendAI').disabled=false;
+  addAIMessage('Ya estoy conectado al modelo local de Apple. Puedes pedirme ayuda con el código del editor.','system');
+  return;
+ }
+ localModelLoading=true;button.disabled=true;button.textContent='Preparando…';$('aiResult').textContent='Preparando el motor WebLLM…';
+ try{
+  if(!navigator.gpu)throw new Error('Safari no expone WebGPU en este momento.');
+  const webllm=await import('https://esm.run/@mlc-ai/web-llm');
+  localEngine=await webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:(p)=>{$('aiResult').textContent=p.text||('Carga del modelo: '+Math.round((p.progress||0)*100)+'%');button.textContent='Descargando modelo…';}},{context_window_size:1024});
+  $('aiResult').textContent='Modelo cargado correctamente. La IA funciona en este dispositivo.';
+  button.textContent='IA local preparada';button.disabled=true;$('sendAI').disabled=false;
+  addAIMessage('Ya estoy funcionando en local. Puedes preguntarme sobre el código abierto en el editor.','system');
+ }catch(error){
+  localEngine=null;button.disabled=false;button.textContent='Reintentar carga';
+  $('aiResult').textContent='No se pudo cargar el modelo: '+(error?.message||String(error))+'\\nPuedes volver a intentarlo. Si Safari cierra la pestaña, el modelo supera los recursos disponibles para esta sesión.';
+  addAIMessage('No se pudo iniciar el modelo. '+(error?.message||String(error)),'system');
+ }finally{localModelLoading=false;}
+}
 let pendingAIProposal=null;
 function hideAIProposal(){pendingAIProposal=null;$('aiProposal').classList.remove('visible');$('aiProposalCode').textContent='';}
 function showAIProposal(code,baseDoc,from,to){pendingAIProposal={code,baseDoc,from,to};$('aiProposalCode').textContent=code;$('aiProposal').classList.add('visible');$('aiProposal').scrollIntoView({behavior:'smooth',block:'nearest'});}
 $('applyAIProposal').addEventListener('click',()=>{if(!pendingAIProposal)return;if(editor.state.doc.toString()!==pendingAIProposal.baseDoc){hideAIProposal();addAIMessage('El código ha cambiado desde que se creó esta propuesta. La he descartado para no sobrescribir tus cambios. Vuelve a pedirla.','system');return;}const p=pendingAIProposal;editor.dispatch({changes:{from:p.from,to:p.to,insert:p.code}});saveCurrent();hideAIProposal();addAIMessage('Cambios aplicados al editor. Puedes ejecutarlos o seguir modificándolos.','system');});
 $('discardAIProposal').addEventListener('click',()=>{hideAIProposal();addAIMessage('Propuesta descartada. Tu código no se ha modificado.','system');});
+window.receiveNativeAIResponse=function(payload){
+ const pending=window.__codeMindPending;
+ if(!pending)return;
+ window.__codeMindPending=null;
+ $('sendAI').disabled=false;
+ if(!payload||!payload.ok){pending.answer.textContent='Error de IA nativa: '+(payload?.error||'No se recibió respuesta.');return;}
+ const reply=String(payload.reply||'');
+ const markerStart='[[CODEMIND_PROPOSAL_START]]',markerEnd='[[CODEMIND_PROPOSAL_END]]';
+ const a=reply.indexOf(markerStart),b=reply.indexOf(markerEnd);
+ let raw='',explanation='';
+ if(a!==-1&&b>a){explanation=reply.slice(0,a).trim();raw=reply.slice(a+markerStart.length,b).trim();}
+ else{
+  const fence=String.fromCharCode(96).repeat(3),first=reply.indexOf(fence),second=first===-1?-1:reply.indexOf(fence,first+3);
+  if(first!==-1&&second>first){explanation=reply.slice(0,first).trim();raw=reply.slice(first,second+3);}
+ }
+ if(raw){
+  const fence=String.fromCharCode(96).repeat(3),open=raw.indexOf(fence),close=open===-1?-1:raw.indexOf(fence,open+3);
+  const proposed=(open!==-1&&close>open?raw.slice(open+3,close).replace(/^python\\s*/i,''):raw).trim();
+  pending.answer.textContent=explanation||'La IA nativa ha preparado una propuesta. Revísala antes de aplicarla.';
+  if(proposed)showAIProposal(proposed,pending.code,pending.from,pending.to);
+  else pending.answer.textContent+=' No se pudo extraer el código; el editor sigue intacto.';
+ }else pending.answer.textContent=reply.trim()||'La IA no ha devuelto contenido.';
+};
 async function askLocalAI(){
- const prompt=$('aiPrompt').value.trim();if(!prompt||!localEngine)return;
+ const prompt=$('aiPrompt').value.trim();
+ if(!prompt||(!localEngine&&!nativeModelReady))return;
  const send=$('sendAI');send.disabled=true;hideAIProposal();addAIMessage(prompt,'user');$('aiPrompt').value='';
  const code=editor.state.doc.toString();
  const selection=editor.state.selection.main;
  const selected=selection.from!==selection.to?editor.state.sliceDoc(selection.from,selection.to):null;
- const contextCode=selected||code;
  const targetFrom=selected?selection.from:0,targetTo=selected?selection.to:code.length;
+ const answer=addAIMessage('Pensando…','assistant');
+ if(nativeModelReady){
+  window.__codeMindPending={code,from:targetFrom,to:targetTo,answer};
+  try{window.webkit.messageHandlers.codeMindAI.postMessage({prompt,code,selectedCode:selected});}
+  catch(error){window.__codeMindPending=null;answer.textContent='No se pudo contactar con la IA nativa: '+(error?.message||String(error));send.disabled=false;}
+  return;
+ }
+ const contextCode=selected||code;
  const scope=selected?'Fragmento seleccionado (la propuesta sustituirá únicamente esta selección)':'Archivo completo (la propuesta sustituirá el contenido completo del editor)';
- const system='Eres el asistente de programación integrado en CodeMind. Responde siempre en español claro. Explica brevemente tu solución. Si el usuario pide modificar, corregir, ampliar o crear código, debes generar una propuesta completa y aplicable, no un fragmento suelto. Después de la explicación, escribe exactamente los marcadores [[CODEMIND_PROPOSAL_START]] y [[CODEMIND_PROPOSAL_END]] en líneas separadas, y entre ellos incluye el código completo actualizado dentro de un bloque markdown de Python. No escribas nada dentro de los marcadores salvo ese bloque de código. Si el usuario solo pide una explicación y no solicita cambios, no incluyas esos marcadores. Nunca afirmes que has modificado el editor: solo preparas una vista previa que el usuario debe aceptar. No inventes ejecuciones ni resultados. Si el contexto es insuficiente para generar un reemplazo seguro, pide aclaraciones y no generes marcadores.';
- chatHistory.push({role:'user',content:'Ámbito del cambio: '+scope+'\nCódigo de contexto:\n'+contextCode.slice(-4200)+'\n\nPetición: '+prompt});
+ const system='Eres el asistente de programación integrado en CodeMind. Responde siempre en español claro. Explica brevemente tu solución. Si el usuario pide modificar, corregir, ampliar o crear código, debes generar una propuesta completa y aplicable, no un fragmento suelto. Después de la explicación, escribe exactamente [[CODEMIND_PROPOSAL_START]] y [[CODEMIND_PROPOSAL_END]] en líneas separadas, y entre ellos incluye el código completo actualizado dentro de un bloque markdown de Python. No escribas nada dentro de los marcadores salvo ese bloque de código. Si el usuario solo pide una explicación y no solicita cambios, no incluyas esos marcadores. Nunca afirmes que has modificado el editor: solo preparas una vista previa que el usuario debe aceptar. No inventes ejecuciones ni resultados. Si el contexto es insuficiente para generar un reemplazo seguro, pide aclaraciones y no generes marcadores.';
+ chatHistory.push({role:'user',content:'Ámbito del cambio: '+(selected?'fragmento seleccionado':'archivo completo')+'\\nCódigo de contexto:\\n'+contextCode.slice(-4200)+'\\n\\nPetición: '+prompt});
  chatHistory=chatHistory.slice(-4);
  const messages=[{role:'system',content:system},...chatHistory];
- const answer=addAIMessage('Pensando…','assistant');
  try{
   const result=await localEngine.chat.completions.create({messages,temperature:0.2,max_tokens:600});
   const reply=(result.choices&&result.choices[0]&&result.choices[0].message&&result.choices[0].message.content)||'No se ha recibido respuesta.';
@@ -341,20 +401,14 @@ async function askLocalAI(){
   const fence=String.fromCharCode(96).repeat(3);
   let raw='',explanation='';
   if(a!==-1&&b>a){explanation=reply.slice(0,a).trim();raw=reply.slice(a+markerStart.length,b).trim();}
-  else{
-   const firstFence=reply.indexOf(fence);
-   const secondFence=firstFence===-1?-1:reply.indexOf(fence,firstFence+3);
-   if(firstFence!==-1&&secondFence>firstFence){explanation=reply.slice(0,firstFence).trim();raw=reply.slice(firstFence,secondFence+3);}
-  }
+  else{const firstFence=reply.indexOf(fence),secondFence=firstFence===-1?-1:reply.indexOf(fence,firstFence+3);if(firstFence!==-1&&secondFence>firstFence){explanation=reply.slice(0,firstFence).trim();raw=reply.slice(firstFence,secondFence+3);}}
   if(raw){
    const open=raw.indexOf(fence),close=open===-1?-1:raw.indexOf(fence,open+3);
    const proposed=(open!==-1&&close>open?raw.slice(open+3,close).replace(/^python\\s*/i,''):raw).trim();
    answer.textContent=explanation||'La IA ha preparado una propuesta de código. Revísala antes de aplicarla.';
    if(proposed)showAIProposal(proposed,code,targetFrom,targetTo);
    else answer.textContent+=' No se ha podido extraer el código; el editor sigue intacto.';
-  }else{
-   answer.textContent=reply.replaceAll(markerStart,'').replaceAll(markerEnd,'').trim();
-  }
+  }else answer.textContent=reply.replaceAll(markerStart,'').replaceAll(markerEnd,'').trim();
   chatHistory.push({role:'assistant',content:reply});chatHistory=chatHistory.slice(-4);
  }catch(error){answer.textContent='Error al generar respuesta: '+(error&&error.message?error.message:String(error));}
  finally{send.disabled=false;}
