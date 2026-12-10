@@ -127,21 +127,20 @@ function collectUserSymbols(source){
   if(completions.some(item=>item.label===name))return;
   found.set(name,{label:name,type,detail});
  };
- const lines=source.split(/\\r?\\n/);
- for(const line of lines){
+ for(const line of source.split(/\r?\n/)){
   let m;
-  if((m=line.match(/^\\s*(?:async\\s+)?def\\s+([A-Za-z_]\\w*)\\s*\\(([^)]*)\\)/))){
+  if((m=line.match(/^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(([^)]*)\)/))){
    add(m[1],'function','Función definida en este proyecto');
-   for(const part of m[2].split(',')){const param=part.trim().match(/^([A-Za-z_]\\w*)/);if(param)add(param[1],'variable','Parámetro de función');}
+   for(const part of m[2].split(',')){const param=part.trim().match(/^([A-Za-z_]\w*)/);if(param)add(param[1],'variable','Parámetro de función');}
   }
-  if((m=line.match(/^\\s*class\\s+([A-Za-z_]\\w*)/)))add(m[1],'class','Clase definida en este proyecto');
-  if((m=line.match(/^\\s*(?:from\\s+([\\w.]+)\\s+)?import\\s+(.+)/))){
+  if((m=line.match(/^\s*class\s+([A-Za-z_]\w*)/)))add(m[1],'class','Clase definida en este proyecto');
+  if((m=line.match(/^\s*(?:from\s+([\w.]+)\s+)?import\s+(.+)/))){
    if(m[1])add(m[1].split('.').pop(),'namespace','Módulo importado');
-   for(const part of m[2].split(',')){const item=part.trim().match(/^([A-Za-z_]\\w*)(?:\\s+as\\s+([A-Za-z_]\\w*))?/);if(item)add(item[2]||item[1],'namespace','Importación del proyecto');}
+   for(const part of m[2].split(',')){const item=part.trim().match(/^([A-Za-z_]\w*)(?:\s+as\s+([A-Za-z_]\w*))?/);if(item)add(item[2]||item[1],'namespace','Importación del proyecto');}
   }
-  const assignment=/^\\s*([A-Za-z_]\\w*)\\s*(?::[^=]+)?=(?!=)/.exec(line);
+  const assignment=/^\s*([A-Za-z_]\w*)\s*(?::[^=]+)?=(?!=)/.exec(line);
   if(assignment)add(assignment[1],'variable','Variable de este proyecto');
-  const loop=/^\\s*for\\s+([A-Za-z_]\\w*)\\s+in\\b/.exec(line);
+  const loop=/^\s*for\s+([A-Za-z_]\w*)\s+in\b/.exec(line);
   if(loop)add(loop[1],'variable','Variable de bucle');
  }
  return [...found.values()];
