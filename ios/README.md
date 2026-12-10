@@ -12,7 +12,7 @@ Esta carpeta inicia la aplicación nativa para iPhone. La interfaz de edición y
 
 ## Construcción
 
-El proyecto Xcode se genera desde `project.yml` con XcodeGen. El workflow de GitHub Actions compila para el simulador iOS sin firma. Esta compilación sirve para validar el código, pero no genera una IPA instalable en un iPhone.
+El proyecto Xcode se genera desde `project.yml` con XcodeGen con Xcode 27. El workflow de GitHub Actions compila para el simulador iOS sin firma. Esta compilación sirve para validar el código, pero no genera una IPA instalable en un iPhone.
 
 ## Pendiente antes de distribuir
 
