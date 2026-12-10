@@ -338,12 +338,17 @@ async function askLocalAI(){
   const reply=(result.choices&&result.choices[0]&&result.choices[0].message&&result.choices[0].message.content)||'No se ha recibido respuesta.';
   const markerStart='[[CODEMIND_PROPOSAL_START]]',markerEnd='[[CODEMIND_PROPOSAL_END]]';
   const a=reply.indexOf(markerStart),b=reply.indexOf(markerEnd);
-  if(a!==-1&&b>a){
-   const explanation=reply.slice(0,a).trim();
-   const raw=reply.slice(a+markerStart.length,b).trim();
-   const fence=String.fromCharCode(96).repeat(3);
+  const fence=String.fromCharCode(96).repeat(3);
+  let raw='',explanation='';
+  if(a!==-1&&b>a){explanation=reply.slice(0,a).trim();raw=reply.slice(a+markerStart.length,b).trim();}
+  else{
+   const firstFence=reply.indexOf(fence);
+   const secondFence=firstFence===-1?-1:reply.indexOf(fence,firstFence+3);
+   if(firstFence!==-1&&secondFence>firstFence){explanation=reply.slice(0,firstFence).trim();raw=reply.slice(firstFence,secondFence+3);}
+  }
+  if(raw){
    const open=raw.indexOf(fence),close=open===-1?-1:raw.indexOf(fence,open+3);
-   const proposed=(open!==-1&&close>open?raw.slice(open+3,close).replace(/^python\s*/i,''):raw).trim();
+   const proposed=(open!==-1&&close>open?raw.slice(open+3,close).replace(/^python\\s*/i,''):raw).trim();
    answer.textContent=explanation||'La IA ha preparado una propuesta de código. Revísala antes de aplicarla.';
    if(proposed)showAIProposal(proposed,code,targetFrom,targetTo);
    else answer.textContent+=' No se ha podido extraer el código; el editor sigue intacto.';
