@@ -121,10 +121,10 @@ const completions=[
  snippetCompletion('class ${Name}:\n    def __init__(self):\n        ${}',{label:'class …',detail:'Clase'})
 ];
 function pythonCompletion(context){
- const word=context.matchBefore(/[\w.]+/);
+ const word=context.matchBefore(/[\w]+/);
  if(!word||word.from===word.to&&!context.explicit)return null;
  const prefix=word.text.split('.').pop().toLowerCase();
- return {from:word.from,options:completions.filter(item=>item.label.toLowerCase().startsWith(prefix)).slice(0,30),validFor:/[\w.]*/};
+ return {from:word.from,options:completions.filter(item=>item.label.toLowerCase().startsWith(prefix)).slice(0,30),validFor:/[\w]*/};
 }
 renderWorkspace();
 const editor=new EditorView({
@@ -140,8 +140,8 @@ function switchDocument(code){switching=true;editor.dispatch({changes:{from:0,to
 function saveCurrent(){currentProject().files[workspace.activeFile]=editor.state.doc.toString();persist()}
 $('projectSelect').addEventListener('change',e=>{saveCurrent();workspace.activeProject=e.target.value;const p=currentProject();workspace.activeFile=Object.keys(p.files).sort()[0];renderWorkspace();switchDocument(p.files[workspace.activeFile]);persist()});
 $('fileSelect').addEventListener('change',e=>{saveCurrent();workspace.activeFile=e.target.value;renderWorkspace();switchDocument(currentProject().files[workspace.activeFile]);persist()});
-$('newProject').addEventListener('click',()=>{const name=safeName(prompt('Nombre del nuevo proyecto:'),'Proyecto nuevo');if(workspace.projects.some(p=>p.name===name)){alert('Ya existe un proyecto con ese nombre.');return}saveCurrent();workspace.projects.push({name,files:{'main.py':'# '+name+'\n\n'}});workspace.activeProject=name;workspace.activeFile='main.py';renderWorkspace();switchDocument(currentProject().files.main.py);persist();setStatus('Proyecto creado')});
-$('newFile').addEventListener('click',()=>{const name=safeName(prompt('Nombre del archivo (por ejemplo, funciones.py):'),'nuevo.py');const filename=name.endsWith('.py')?name:name+'.py';const p=currentProject();if(p.files[filename]!==undefined){alert('Ya existe ese archivo.');return}saveCurrent();p.files[filename]='# '+filename+'\n';workspace.activeFile=filename;renderWorkspace();switchDocument(p.files[filename]);persist()});
+$('newProject').addEventListener('click',()=>{const raw=prompt('Nombre del nuevo proyecto:');if(raw===null)return;const name=safeName(raw,'Proyecto nuevo');if(workspace.projects.some(p=>p.name===name)){alert('Ya existe un proyecto con ese nombre.');return}saveCurrent();workspace.projects.push({name,files:{'main.py':'# '+name+'\n\n'}});workspace.activeProject=name;workspace.activeFile='main.py';renderWorkspace();switchDocument(currentProject().files.main.py);persist();setStatus('Proyecto creado')});
+$('newFile').addEventListener('click',()=>{const raw=prompt('Nombre del archivo (por ejemplo, funciones.py):');if(raw===null)return;const name=safeName(raw,'nuevo.py');const filename=name.endsWith('.py')?name:name+'.py';const p=currentProject();if(p.files[filename]!==undefined){alert('Ya existe ese archivo.');return}saveCurrent();p.files[filename]='# '+filename+'\n';workspace.activeFile=filename;renderWorkspace();switchDocument(p.files[filename]);persist()});
 $('renameFile').addEventListener('click',()=>{const old=workspace.activeFile;const name=safeName(prompt('Nuevo nombre del archivo:',old),old);const filename=name.endsWith('.py')?name:name+'.py';const p=currentProject();if(filename===old)return;if(p.files[filename]!==undefined){alert('Ya existe un archivo con ese nombre.');return}saveCurrent();p.files[filename]=p.files[old];delete p.files[old];workspace.activeFile=filename;renderWorkspace();persist()});
 $('deleteFile').addEventListener('click',()=>{const p=currentProject();if(Object.keys(p.files).length===1){alert('Cada proyecto debe conservar al menos un archivo.');return}if(!confirm('¿Eliminar '+workspace.activeFile+'?'))return;delete p.files[workspace.activeFile];workspace.activeFile=Object.keys(p.files).sort()[0];renderWorkspace();switchDocument(p.files[workspace.activeFile]);persist()});
 
