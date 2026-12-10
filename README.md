@@ -4,9 +4,11 @@ Primera versión web instalable de CodeMind, editor Python con estética negra y
 
 ## Funciones iniciales
 - Editor con resaltado de sintaxis Python (CodeMirror 6).
+- Autocompletado local de palabras clave, funciones integradas, módulos y estructuras habituales de Python.
+- Gestor local de proyectos y archivos Python: crear proyectos, crear archivos, cambiar entre ellos, renombrarlos y eliminarlos.
 - Consola de salida y errores.
 - Ejecución local con Pyodide en un Web Worker.
-- Guardado automático del texto en el almacenamiento local del navegador.
+- Guardado automático de proyectos y archivos en el almacenamiento local del navegador.
 - Abrir y guardar archivos `.py`.
 - Diseño adaptable a iPhone.
 
