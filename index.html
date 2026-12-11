@@ -296,7 +296,7 @@ $('deleteProject').addEventListener('click',()=>{
  const old=workspace.activeProject;
  if(!confirm('¿Eliminar el proyecto «'+old+'» y todos sus archivos? Esta acción no se puede deshacer.'))return;
  workspace.projects=workspace.projects.filter(p=>p.name!==old);
- if(!workspace.projects.length)workspace.projects.push({name:'Mi primer proyecto',files:{'main.py':'# Mi primer proyecto\\n\\n'}});
+ if(!workspace.projects.length)workspace.projects.push({name:'Mi primer proyecto',files:{'main.py':'# Mi primer proyecto\n\n'}});
  workspace.activeProject=workspace.projects[0].name;
  workspace.activeFile=Object.keys(currentProject().files).sort()[0];
  renderWorkspace();switchDocument(currentProject().files[workspace.activeFile]);persist();setStatus('Proyecto eliminado');
@@ -314,10 +314,10 @@ function answerInput(cancelled){
 $('submitInput').addEventListener('click',()=>answerInput(false));
 $('cancelInput').addEventListener('click',()=>answerInput(true));
 $('inputValue').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();answerInput(false)}});
-function boot(){if(worker)return;worker=new Worker('./py-worker.js');worker.onmessage=e=>{const m=e.data;if(m.type==='ready'){ready=true;$('runtimeState').textContent='Python listo';setStatus('Python listo');if(busy)execute()}else if(m.type==='input_request'){pendingInputId=m.id;$('inputPrompt').textContent=m.prompt||'El programa está esperando un dato.';$('inputDialog').classList.add('visible');$('inputValue').value='';setTimeout(()=>$('inputValue').focus(),50)}else if(m.type==='stdout')log(m.text);else if(m.type==='stderr')log(m.text,'error');else if(m.type==='done'){closeInputDialog();busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Editor listo');log('\\nProceso finalizado.','system')}else if(m.type==='error'){closeInputDialog();busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Error de ejecución');log(m.text,'error')}else if(m.type==='loading'){setStatus('Cargando Python…');$('runtimeState').textContent='Descargando motor Python…'}};worker.onerror=e=>{closeInputDialog();busy=false;$('run').disabled=false;$('stop').disabled=true;log('Error del motor: '+e.message,'error');setStatus('Error')};worker.postMessage({type:'init'})}
+function boot(){if(worker)return;worker=new Worker('./py-worker.js');worker.onmessage=e=>{const m=e.data;if(m.type==='ready'){ready=true;$('runtimeState').textContent='Python listo';setStatus('Python listo');if(busy)execute()}else if(m.type==='input_request'){pendingInputId=m.id;$('inputPrompt').textContent=m.prompt||'El programa está esperando un dato.';$('inputDialog').classList.add('visible');$('inputValue').value='';setTimeout(()=>$('inputValue').focus(),50)}else if(m.type==='stdout')log(m.text);else if(m.type==='stderr')log(m.text,'error');else if(m.type==='done'){closeInputDialog();busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Editor listo');log('\nProceso finalizado.','system')}else if(m.type==='error'){closeInputDialog();busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Error de ejecución');log(m.text,'error')}else if(m.type==='loading'){setStatus('Cargando Python…');$('runtimeState').textContent='Descargando motor Python…'}};worker.onerror=e=>{closeInputDialog();busy=false;$('run').disabled=false;$('stop').disabled=true;log('Error del motor: '+e.message,'error');setStatus('Error')};worker.postMessage({type:'init'})}
 function execute(){saveCurrent();if(!ready){busy=true;boot();$('run').disabled=true;$('stop').disabled=false;output.textContent='Iniciando Python…';return}busy=true;$('run').disabled=true;$('stop').disabled=false;output.textContent='';worker.postMessage({type:'run',code:editor.state.doc.toString()})}
 $('run').addEventListener('click',execute);
-$('stop').addEventListener('click',()=>{if(worker)worker.terminate();worker=null;ready=false;busy=false;closeInputDialog();$('run').disabled=false;$('stop').disabled=true;setStatus('Ejecución detenida');$('runtimeState').textContent='Motor detenido';log('\\nEjecución detenida por el usuario.','system')});
+$('stop').addEventListener('click',()=>{if(worker)worker.terminate();worker=null;ready=false;busy=false;closeInputDialog();$('run').disabled=false;$('stop').disabled=true;setStatus('Ejecución detenida');$('runtimeState').textContent='Motor detenido';log('\nEjecución detenida por el usuario.','system')});
 $('save').addEventListener('click',()=>{saveCurrent();const blob=new Blob([editor.state.doc.toString()],{type:'text/x-python;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=workspace.activeFile;a.click();URL.revokeObjectURL(url)});
 async function checkLocalAI(){
  const button=$('checkAI'),result=$('aiResult');
@@ -386,7 +386,7 @@ async function loadLocalModel(){
   addAIMessage('Ya estoy funcionando en local. Puedes preguntarme sobre el código abierto en el editor.','system');
  }catch(error){
   localEngine=null;button.disabled=false;button.textContent='Reintentar carga';
-  $('aiResult').textContent='No se pudo cargar el modelo: '+(error?.message||String(error))+'\\nPuedes volver a intentarlo. Si Safari cierra la pestaña, el modelo supera los recursos disponibles para esta sesión.';
+  $('aiResult').textContent='No se pudo cargar el modelo: '+(error?.message||String(error))+'\nPuedes volver a intentarlo. Si Safari cierra la pestaña, el modelo supera los recursos disponibles para esta sesión.';
   addAIMessage('No se pudo iniciar el modelo. '+(error?.message||String(error)),'system');
  }finally{localModelLoading=false;}
 }
@@ -436,7 +436,7 @@ async function askLocalAI(){
  const contextCode=selected||code;
  const scope=selected?'Fragmento seleccionado (la propuesta sustituirá únicamente esta selección)':'Archivo completo (la propuesta sustituirá el contenido completo del editor)';
  const system='Eres el asistente de programación integrado en CodeMind. Responde siempre en español claro. Explica brevemente tu solución. Si el usuario pide modificar, corregir, ampliar o crear código, debes generar una propuesta completa y aplicable, no un fragmento suelto. Después de la explicación, escribe exactamente [[CODEMIND_PROPOSAL_START]] y [[CODEMIND_PROPOSAL_END]] en líneas separadas, y entre ellos incluye el código completo actualizado dentro de un bloque markdown de Python. No escribas nada dentro de los marcadores salvo ese bloque de código. Si el usuario solo pide una explicación y no solicita cambios, no incluyas esos marcadores. Nunca afirmes que has modificado el editor: solo preparas una vista previa que el usuario debe aceptar. No inventes ejecuciones ni resultados. Si el contexto es insuficiente para generar un reemplazo seguro, pide aclaraciones y no generes marcadores.';
- chatHistory.push({role:'user',content:'Ámbito del cambio: '+(selected?'fragmento seleccionado':'archivo completo')+'\\nCódigo de contexto:\\n'+contextCode.slice(-4200)+'\\n\\nPetición: '+prompt});
+ chatHistory.push({role:'user',content:'Ámbito del cambio: '+(selected?'fragmento seleccionado':'archivo completo')+'\nCódigo de contexto:\n'+contextCode.slice(-4200)+'\n\nPetición: '+prompt});
  chatHistory=chatHistory.slice(-4);
  const messages=[{role:'system',content:system},...chatHistory];
  try{
