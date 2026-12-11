@@ -94,6 +94,14 @@
   <div id="editor"></div>
   <div class="console-head"><strong>CONSOLA</strong><small id="runtimeState">Motor Python pendiente</small></div>
   <div id="console">Pulsa «Ejecutar» para iniciar el motor Python. La primera carga necesita conexión a Internet.</div>
+  <div class="input-overlay" id="projectNameDialog" role="dialog" aria-modal="true" aria-labelledby="projectNameTitle">
+    <div class="input-card">
+      <h2 id="projectNameTitle">Nombre del proyecto</h2>
+      <p id="projectNameHint">Escribe un nombre para continuar.</p>
+      <input id="projectNameValue" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nombre">
+      <div class="input-card-actions"><button id="projectNameCancel">Cancelar</button><button class="primary" id="projectNameAccept">Crear proyecto</button></div>
+    </div>
+  </div>
   <div class="input-overlay" id="inputDialog" role="dialog" aria-modal="true" aria-labelledby="inputTitle">
     <div class="input-card">
       <h2 id="inputTitle">Entrada de Python</h2>
@@ -278,20 +286,31 @@ const editor=new EditorView({
 function setStatus(s){$('status').textContent=s}
 function switchDocument(code){switching=true;editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:code}});switching=false}
 function saveCurrent(){currentProject().files[workspace.activeFile]=editor.state.doc.toString();persist()}
+function askProjectName({title='Nombre',hint='Escribe un nombre para continuar.',value='',accept='Aceptar'}={}){
+ return new Promise(resolve=>{
+  const overlay=$('projectNameDialog'),field=$('projectNameValue');
+  $('projectNameTitle').textContent=title;$('projectNameHint').textContent=hint;
+  $('projectNameAccept').textContent=accept;field.value=value;
+  const cleanup=()=>{$('projectNameAccept').removeEventListener('click',onAccept);$('projectNameCancel').removeEventListener('click',onCancel);field.removeEventListener('keydown',onKey)};
+  const finish=result=>{overlay.classList.remove('visible');cleanup();resolve(result)};
+  const onAccept=()=>finish(field.value);
+  const onCancel=()=>finish(null);
+  const onKey=e=>{if(e.key==='Enter'){e.preventDefault();onAccept()}if(e.key==='Escape'){e.preventDefault();onCancel()}};
+  $('projectNameAccept').addEventListener('click',onAccept);
+  $('projectNameCancel').addEventListener('click',onCancel);
+  field.addEventListener('keydown',onKey);
+  overlay.classList.add('visible');
+  setTimeout(()=>{field.focus();field.select()},80);
+ });
+}
+
 $('projectSelect').addEventListener('change',e=>{saveCurrent();workspace.activeProject=e.target.value;const p=currentProject();workspace.activeFile=Object.keys(p.files).sort()[0];renderWorkspace();switchDocument(p.files[workspace.activeFile]);persist()});
 $('fileSelect').addEventListener('change',e=>{saveCurrent();workspace.activeFile=e.target.value;renderWorkspace();switchDocument(currentProject().files[workspace.activeFile]);persist()});
-$('newProject').addEventListener('click',()=>{const raw=prompt('Nombre del nuevo proyecto:');if(raw===null)return;const name=safeName(raw,'Proyecto nuevo');if(workspace.projects.some(p=>p.name===name)){alert('Ya existe un proyecto con ese nombre.');return}saveCurrent();workspace.projects.push({name,files:{'main.py':'# '+name+'\n\n'}});workspace.activeProject=name;workspace.activeFile='main.py';renderWorkspace();switchDocument(currentProject().files.main.py);persist();setStatus('Proyecto creado')});
+$('newProject').addEventListener('click',async()=>{const raw=await askProjectName({title:'Crear proyecto',hint:'Elige un nombre para tu nuevo proyecto.',accept:'Crear'});if(raw===null)return;const name=safeName(raw,'Proyecto nuevo');if(workspace.projects.some(p=>p.name.toLowerCase()===name.toLowerCase())){alert('Ya existe un proyecto con ese nombre.');return}saveCurrent();workspace.projects.push({name,files:{'main.py':'# '+name+'\\n\\n'}});workspace.activeProject=name;workspace.activeFile='main.py';renderWorkspace();switchDocument(currentProject().files.main.py);persist();setStatus('Proyecto creado')});
 $('newFile').addEventListener('click',()=>{const raw=prompt('Nombre del archivo (por ejemplo, funciones.py):');if(raw===null)return;const name=safeName(raw,'nuevo.py');const filename=name.endsWith('.py')?name:name+'.py';const p=currentProject();if(p.files[filename]!==undefined){alert('Ya existe ese archivo.');return}saveCurrent();p.files[filename]='# '+filename+'\n';workspace.activeFile=filename;renderWorkspace();switchDocument(p.files[filename]);persist()});
-$('renameFile').addEventListener('click',()=>{const old=workspace.activeFile;const name=safeName(prompt('Nuevo nombre del archivo:',old),old);const filename=name.endsWith('.py')?name:name+'.py';const p=currentProject();if(filename===old)return;if(p.files[filename]!==undefined){alert('Ya existe un archivo con ese nombre.');return}saveCurrent();p.files[filename]=p.files[old];delete p.files[old];workspace.activeFile=filename;renderWorkspace();persist()});
+$('renameFile').addEventListener('click',async()=>{const old=workspace.activeFile;const raw=await askProjectName({title:'Renombrar archivo',hint:'Introduce el nuevo nombre del archivo.',value:old,accept:'Guardar'});if(raw===null)return;const name=safeName(raw,old);const filename=name.endsWith('.py')?name:name+'.py';const p=currentProject();if(filename===old)return;if(p.files[filename]!==undefined){alert('Ya existe un archivo con ese nombre.');return}saveCurrent();p.files[filename]=p.files[old];delete p.files[old];workspace.activeFile=filename;renderWorkspace();persist()});
 $('deleteFile').addEventListener('click',()=>{const p=currentProject();if(Object.keys(p.files).length===1){alert('Cada proyecto debe conservar al menos un archivo.');return}if(!confirm('¿Eliminar '+workspace.activeFile+'?'))return;delete p.files[workspace.activeFile];workspace.activeFile=Object.keys(p.files).sort()[0];renderWorkspace();switchDocument(p.files[workspace.activeFile]);persist()});
-$('renameProject').addEventListener('click',()=>{
- const old=workspace.activeProject,raw=prompt('Nuevo nombre del proyecto:',old);
- if(raw===null)return;
- const name=safeName(raw,old);
- if(name===old)return;
- if(workspace.projects.some(p=>p.name===name)){alert('Ya existe un proyecto con ese nombre.');return}
- currentProject().name=name;workspace.activeProject=name;renderWorkspace();persist();setStatus('Proyecto renombrado');
-});
+$('renameProject').addEventListener('click',async()=>{const old=workspace.activeProject,raw=await askProjectName({title:'Renombrar proyecto',hint:'Introduce el nuevo nombre.',value:old,accept:'Guardar'});if(raw===null)return;const name=safeName(raw,old);if(name===old)return;if(workspace.projects.some(p=>p.name.toLowerCase()===name.toLowerCase())){alert('Ya existe un proyecto con ese nombre.');return}currentProject().name=name;workspace.activeProject=name;renderWorkspace();persist();setStatus('Proyecto renombrado')});
 $('deleteProject').addEventListener('click',()=>{
  const old=workspace.activeProject;
  if(!confirm('¿Eliminar el proyecto «'+old+'» y todos sus archivos? Esta acción no se puede deshacer.'))return;
