@@ -35,7 +35,7 @@ struct ContentView: View {
 
 private struct CodeMindWebView: UIViewRepresentable {
     @ObservedObject var ai: NativeAIService
-    private let appURL = URL(string: "https://davidijoficial-byte.github.io/CodeMind/")!
+    private let appURL = URL(string: "https://davidijoficial-byte.github.io/CodeMind/?ios_build=20261211-1")!
 
     func makeCoordinator() -> Coordinator {
         Coordinator(ai: ai)
@@ -44,6 +44,8 @@ private struct CodeMindWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "codeMindAI")
+        let iosMarker = WKUserScript(source: "window.__CODEMIND_IOS__ = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        contentController.addUserScript(iosMarker)
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = contentController
@@ -56,7 +58,9 @@ private struct CodeMindWebView: UIViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         context.coordinator.webView = webView
-        webView.load(URLRequest(url: appURL))
+        var request = URLRequest(url: appURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        webView.load(request)
         return webView
     }
 
@@ -71,6 +75,7 @@ private struct CodeMindWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
         private let ai: NativeAIService
         weak var webView: WKWebView?
+        private var clearedLegacyWebCache = false
 
         init(ai: NativeAIService) {
             self.ai = ai
