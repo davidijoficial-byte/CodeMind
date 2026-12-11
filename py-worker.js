@@ -26,8 +26,8 @@ self.onmessage=async event=>{
    self.postMessage({type:'loading'});
    importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js');
    pyodide=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});
-   pyodide.setStdout({batched:text=>self.postMessage({type:'stdout',text:text+'\\n'})});
-   pyodide.setStderr({batched:text=>self.postMessage({type:'stderr',text:text+'\\n'})});
+   pyodide.setStdout({batched:text=>self.postMessage({type:'stdout',text:text+'\n'})});
+   pyodide.setStderr({batched:text=>self.postMessage({type:'stderr',text:text+'\n'})});
    pyodide.globals.set('__codemind_input_js',promptText=>requestInput(promptText));
    await pyodide.runPythonAsync(`
 async def __codemind_input(prompt=""):
