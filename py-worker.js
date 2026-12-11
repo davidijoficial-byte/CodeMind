@@ -82,6 +82,8 @@ class __CodeMindInputTransformer(__cm_ast.NodeTransformer):
             )
         if isinstance(node.func, __cm_ast.Name) and node.func.id in self.async_names:
             return __cm_ast.copy_location(__cm_ast.Await(node), node)
+        if isinstance(node.func, __cm_ast.Attribute) and node.func.attr in self.async_names:
+            return __cm_ast.copy_location(__cm_ast.Await(node), node)
         return node
 
 async def __codemind_execute(source):
@@ -98,6 +100,8 @@ async def __codemind_execute(source):
                     has_input = True
                 else:
                     calls.add(child.func.id)
+            elif isinstance(child, __cm_ast.Call) and isinstance(child.func, __cm_ast.Attribute):
+                calls.add(child.func.attr)
         dependencies[function.name] = calls
         if has_input:
             async_names.add(function.name)
