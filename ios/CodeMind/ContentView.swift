@@ -54,8 +54,9 @@ private struct CodeMindWebView: UIViewRepresentable {
         webView.backgroundColor = UIColor.black
         webView.scrollView.backgroundColor = UIColor.black
         webView.navigationDelegate = context.coordinator
-        webView.load(URLRequest(url: appURL))
+        webView.uiDelegate = context.coordinator
         context.coordinator.webView = webView
+        webView.load(URLRequest(url: appURL))
         return webView
     }
 
@@ -63,9 +64,11 @@ private struct CodeMindWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "codeMindAI")
+        webView.navigationDelegate = nil
+        webView.uiDelegate = nil
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
         private let ai: NativeAIService
         weak var webView: WKWebView?
 
@@ -73,9 +76,87 @@ private struct CodeMindWebView: UIViewRepresentable {
             self.ai = ai
         }
 
+        private func topViewController() -> UIViewController? {
+            guard var top = webView?.window?.rootViewController else { return nil }
+            while let presented = top.presentedViewController {
+                top = presented
+            }
+            return top
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptAlertPanelWithMessage message: String,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping () -> Void
+        ) {
+            DispatchQueue.main.async {
+                guard let presenter = self.topViewController() else {
+                    completionHandler()
+                    return
+                }
+                let alert = UIAlertController(title: "CodeMind", message: message, preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "Aceptar", style: .default) { _ in
+                    completionHandler()
+                })
+                presenter.present(alert, animated: true)
+            }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptConfirmPanelWithMessage message: String,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping (Bool) -> Void
+        ) {
+            DispatchQueue.main.async {
+                guard let presenter = self.topViewController() else {
+                    completionHandler(false)
+                    return
+                }
+                let alert = UIAlertController(title: "Confirmar", message: message, preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel) { _ in
+                    completionHandler(false)
+                })
+                alert.addAction(UIAlertAction(title: "Aceptar", style: .default) { _ in
+                    completionHandler(true)
+                })
+                presenter.present(alert, animated: true)
+            }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            runJavaScriptTextInputPanelWithPrompt prompt: String,
+            defaultText: String?,
+            initiatedByFrame frame: WKFrameInfo,
+            completionHandler: @escaping (String?) -> Void
+        ) {
+            DispatchQueue.main.async {
+                guard let presenter = self.topViewController() else {
+                    completionHandler(nil)
+                    return
+                }
+                let alert = UIAlertController(title: prompt, message: nil, preferredStyle: .alert)
+                alert.addTextField { field in
+                    field.text = defaultText
+                    field.autocorrectionType = .no
+                    field.autocapitalizationType = .none
+                    field.clearButtonMode = .whileEditing
+                }
+                alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel) { _ in
+                    completionHandler(nil)
+                })
+                alert.addAction(UIAlertAction(title: "Crear", style: .default) { _ in
+                    completionHandler(alert.textFields?.first?.text ?? "")
+                })
+                presenter.present(alert, animated: true)
+            }
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             let available = ai.isAvailable ? "true" : "false"
-            webView.evaluateJavaScript("window.CodeMindNativeAIAvailable = \(available);")
+            webView.evaluateJavaScript("window.CodeMindNativeAIAvailable = \\(available);")
         }
 
         func userContentController(
@@ -107,7 +188,7 @@ private struct CodeMindWebView: UIViewRepresentable {
             guard let webView,
                   let data = try? JSONSerialization.data(withJSONObject: payload),
                   let json = String(data: data, encoding: .utf8) else { return }
-            webView.evaluateJavaScript("window.receiveNativeAIResponse && window.receiveNativeAIResponse(\(json));")
+            webView.evaluateJavaScript("window.receiveNativeAIResponse && window.receiveNativeAIResponse(\\(json));")
         }
     }
 }
