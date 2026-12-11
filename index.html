@@ -104,10 +104,10 @@
   </div>
   <section class="ai-panel">
     <div class="ai-head"><div class="ai-mark">✦</div><div><div class="ai-title">Asistente IA local</div><div class="ai-subtitle">PRIVADO · EN EL DISPOSITIVO</div></div></div>
-    <p class="ai-copy">Estamos preparando el asistente de programación para que funcione directamente en tu iPhone. Primero comprobaremos si el navegador puede utilizar la GPU y qué recursos expone el dispositivo.</p>
+    <p class="ai-copy">CodeMind puede usar Apple Foundation Models en iPhone compatibles o WebLLM en navegadores con WebGPU. La disponibilidad depende del dispositivo; el editor y la ejecución Python siguen funcionando aunque la IA no esté disponible.</p>
     <div class="ai-actions"><button class="primary" id="checkAI">Comprobar compatibilidad</button></div>
     <div id="aiResult">Diagnóstico pendiente. Pulsa «Comprobar compatibilidad».</div>
-    <div class="ai-note">La primera carga descarga el modelo y necesita Internet. Después se reutiliza la caché del navegador cuando Safari la conserva. La generación se realiza localmente, sin API ni coste por consulta. El modelo es pequeño y puede cometer errores.</div>
+    <div class="ai-note">La IA nativa de Apple no necesita una API. La alternativa WebLLM descarga un modelo la primera vez y requiere WebGPU; puede no funcionar en todos los iPhone. Las propuestas se revisan antes de aplicarlas.</div>
     <div class="ai-chat">
       <div class="ai-chat-log" id="aiChatLog"><div class="ai-msg system">La IA todavía no está cargada. Pulsa «Cargar IA local» para descargar el modelo una primera vez.</div></div>
       <div class="ai-proposal" id="aiProposal"><div class="ai-proposal-head">VISTA PREVIA · CAMBIOS PROPUESTOS</div><pre class="ai-proposal-code" id="aiProposalCode"></pre><div class="ai-proposal-actions"><button class="primary" id="applyAIProposal">Aplicar cambios</button><button id="discardAIProposal">Descartar</button></div></div>
@@ -116,7 +116,7 @@
     </div>
 
   </section>
-  <p class="hint">CodeMind ofrece sugerencias de Python mientras escribes. Los proyectos y archivos se guardan en el almacenamiento local de este navegador. El código se ejecuta en el dispositivo mediante Pyodide; no se envía a una API de IA.</p>
+  <p class="hint">CodeMind ofrece sugerencias de Python mientras escribes. Los proyectos y archivos se guardan en este dispositivo. Python se ejecuta localmente en un Web Worker; input() solicita datos mediante un cuadro seguro de CodeMind. El código no recibe acceso directo a window ni document.</p>
   <div class="foot">CODEMIND · THINK IN CODE</div>
 </div>
 <script type="module">
