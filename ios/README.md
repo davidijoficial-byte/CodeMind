@@ -30,5 +30,7 @@ El workflow `.github/workflows/ios-build.yml` comprueba la compilación para sim
 
 - La aplicación carga la interfaz desde GitHub Pages, por lo que necesita conexión a Internet y no es todavía completamente autónoma.
 - El editor y el runtime Python siguen siendo los componentes web; la migración a componentes iOS nativos queda para una fase posterior.
+- `input()` utiliza un diálogo de entrada de la interfaz y un puente de mensajes con el Web Worker; el código Python no recibe acceso directo al DOM.
+- El gestor web permite crear, cambiar, renombrar y eliminar proyectos y archivos. Los datos se guardan en el almacenamiento local de WKWebView.
 - La IA nativa depende de la disponibilidad real de Foundation Models en el iPhone. Si Apple no ofrece el modelo en ese dispositivo o configuración, la aplicación debe mostrar que no está disponible.
 - La compilación sin firma no instala por sí sola la app. SideStore realiza la firma personal en el dispositivo.
