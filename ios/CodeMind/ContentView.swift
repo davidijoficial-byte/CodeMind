@@ -160,8 +160,24 @@ private struct CodeMindWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if !clearedLegacyWebCache {
+                clearedLegacyWebCache = true
+                let cleanup = "Promise.all([navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))) : Promise.resolve(), window.caches ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))) : Promise.resolve()])"
+                webView.evaluateJavaScript(cleanup) { _, _ in
+                    var request = URLRequest(url: self.freshAppURL(), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+                    request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+                    webView.load(request)
+                }
+                return
+            }
             let available = ai.isAvailable ? "true" : "false"
-            webView.evaluateJavaScript("window.CodeMindNativeAIAvailable = \(available);")
+            webView.evaluateJavaScript("window.CodeMindNativeAIAvailable = \\(available);")
+        }
+
+        private func freshAppURL() -> URL {
+            var components = URLComponents(string: "https://davidijoficial-byte.github.io/CodeMind/")!
+            components.queryItems = [URLQueryItem(name: "ios_refresh", value: "20261211-2")]
+            return components.url!
         }
 
         func userContentController(
