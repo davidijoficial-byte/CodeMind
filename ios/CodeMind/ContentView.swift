@@ -156,7 +156,7 @@ private struct CodeMindWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             let available = ai.isAvailable ? "true" : "false"
-            webView.evaluateJavaScript("window.CodeMindNativeAIAvailable = \\(available);")
+            webView.evaluateJavaScript("window.CodeMindNativeAIAvailable = \(available);")
         }
 
         func userContentController(
@@ -188,7 +188,7 @@ private struct CodeMindWebView: UIViewRepresentable {
             guard let webView,
                   let data = try? JSONSerialization.data(withJSONObject: payload),
                   let json = String(data: data, encoding: .utf8) else { return }
-            webView.evaluateJavaScript("window.receiveNativeAIResponse && window.receiveNativeAIResponse(\\(json));")
+            webView.evaluateJavaScript("window.receiveNativeAIResponse && window.receiveNativeAIResponse(\(json));")
         }
     }
 }
