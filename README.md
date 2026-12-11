@@ -7,8 +7,8 @@ Editor de Python con estética negra y violeta. La versión web es el entorno de
 - Autocompletado local de palabras clave, funciones integradas, módulos y estructuras habituales.
 - Asistente de IA: WebLLM/WebGPU en Safari compatible y puente a Foundation Models en la app iOS nativa.
 - Gestor local de proyectos y archivos Python: crear, cambiar, renombrar y eliminar proyectos y archivos.
-- Consola de salida y errores.
-- Ejecución local con Pyodide en un Web Worker.
+- Consola de salida y errores, con entrada interactiva mediante `input()` (transformación a ejecución asíncrona para mantener el motor aislado en un Web Worker).
+- Ejecución local con Pyodide en un Web Worker, sin exponer `window` ni `document` al código Python.
 - Guardado automático en el almacenamiento local del navegador.
 - Abrir y guardar archivos `.py`.
 - Diseño adaptable a iPhone.
@@ -31,7 +31,7 @@ Hay dos opciones preparadas:
 1. **Codemagic:** el archivo `codemagic.yaml` de la raíz crea una IPA sin firma llamada `CodeMind-unsigned.ipa`, lista para importarla en SideStore.
 2. **GitHub Actions:** el workflow [Build CodeMind iOS](https://github.com/davidijoficial-byte/CodeMind/actions/workflows/ios-build.yml) compila la app para iPhone y simulador y publica la IPA sin firma como artefacto.
 
-La IPA se genera sin certificado ni perfil de distribución. SideStore debe importarla y firmarla en el iPhone con el Apple ID del usuario. La compilación aún debe completarse y validarse en el servicio de CI antes de considerar la IPA lista para instalar.
+La IPA se genera sin certificado ni perfil de distribución. SideStore debe importarla y firmarla en el iPhone con el Apple ID del usuario. La compilación debe completarse y validarse en Codemagic antes de considerar la IPA lista para instalar. La app carga la interfaz desde GitHub Pages, así que los cambios web también necesitan publicarse allí.
 
 ## Documentación
 - [Configuración y estado de la app iOS](ios/README.md)
