@@ -93,3 +93,33 @@ test('recibir una propuesta de IA y aplicarla al editor', async ({ page }) => {
   await expect(page.locator('#editor .cm-content')).toContainText('APLICADO_OK');
   await expect(page.locator('#aiProposal')).not.toHaveClass(/visible/);
 });
+
+test('crear proyectos en pantalla de iPhone, cambiar entre ellos y conservarlos', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { window.__CODEMIND_IOS__ = true; });
+
+  await page.locator('#newProject').click();
+  await page.locator('#projectNameValue').fill('Proyecto iPhone A');
+  await page.locator('#projectNameAccept').click();
+  await expect(page.locator('#projectSelect')).toHaveValue('Proyecto iPhone A');
+
+  await page.locator('#newFile').click();
+  await page.locator('#projectNameValue').fill('pantalla.py');
+  await page.locator('#projectNameAccept').click();
+  await expect(page.locator('#fileSelect')).toHaveValue('pantalla.py');
+
+  await page.locator('#newProject').click();
+  await page.locator('#projectNameValue').fill('Proyecto iPhone B');
+  await page.locator('#projectNameAccept').click();
+  await expect(page.locator('#projectSelect')).toHaveValue('Proyecto iPhone B');
+
+  await page.locator('#projectSelect').selectOption('Proyecto iPhone A');
+  await expect(page.locator('#fileSelect')).toHaveValue('main.py');
+  await page.locator('#fileSelect').selectOption('pantalla.py');
+  await expect(page.locator('#editor .cm-content')).toContainText('# pantalla.py');
+
+  await page.reload();
+  await page.locator('#editor .cm-editor').waitFor();
+  await expect(page.locator('#projectSelect')).toHaveValue('Proyecto iPhone A');
+  await expect(page.locator('#fileSelect')).toHaveValue('pantalla.py');
+});
