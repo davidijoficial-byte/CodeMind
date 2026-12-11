@@ -2,8 +2,11 @@ import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.removeItem('codemind-projects-v1');
-    localStorage.removeItem('codemind-code');
+    if (!sessionStorage.getItem('__codemind_test_reset')) {
+      localStorage.removeItem('codemind-projects-v1');
+      localStorage.removeItem('codemind-code');
+      sessionStorage.setItem('__codemind_test_reset', '1');
+    }
   });
   await page.goto('http://127.0.0.1:4173/');
   await page.locator('#editor .cm-editor').waitFor();
