@@ -480,7 +480,7 @@ async function askLocalAI(){
 $('loadAI').addEventListener('click',loadLocalModel);$('sendAI').addEventListener('click',askLocalAI);$('aiPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();askLocalAI();}});
 
 $('openFile').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const text=await file.text();const p=currentProject();let name=safeName(file.name,'importado.py');if(!name.endsWith('.py'))name+='.py';if(p.files[name]!==undefined)name='importado_'+Date.now()+'.py';saveCurrent();p.files[name]=text;workspace.activeFile=name;renderWorkspace();switchDocument(text);persist();e.target.value=''});
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if(!window.__CODEMIND_IOS__&&'serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
