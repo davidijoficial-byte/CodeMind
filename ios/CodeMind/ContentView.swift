@@ -35,7 +35,7 @@ struct ContentView: View {
 
 private struct CodeMindWebView: UIViewRepresentable {
     @ObservedObject var ai: NativeAIService
-    private let appURL = URL(string: "https://davidijoficial-byte.github.io/CodeMind/?ios_build=20261211-1")!
+    private let appURL = URL(string: "https://davidijoficial-byte.github.io/CodeMind/?ios_build=20261211-3")!
 
     func makeCoordinator() -> Coordinator {
         Coordinator(ai: ai)
@@ -171,12 +171,12 @@ private struct CodeMindWebView: UIViewRepresentable {
                 return
             }
             let available = ai.isAvailable ? "true" : "false"
-            webView.evaluateJavaScript("window.CodeMindNativeAIAvailable = \\(available);")
+            webView.evaluateJavaScript("window.CodeMindNativeAIAvailable = \(available);")
         }
 
         private func freshAppURL() -> URL {
             var components = URLComponents(string: "https://davidijoficial-byte.github.io/CodeMind/")!
-            components.queryItems = [URLQueryItem(name: "ios_refresh", value: "20261211-2")]
+            components.queryItems = [URLQueryItem(name: "ios_refresh", value: "20261211-3")]
             return components.url!
         }
 
