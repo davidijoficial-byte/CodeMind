@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @StateObject private var ai = NativeAIService()
@@ -44,6 +45,7 @@ private struct CodeMindWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "codeMindAI")
+        contentController.add(context.coordinator, name: "codeMindFiles")
         let iosMarker = WKUserScript(source: "window.__CODEMIND_IOS__ = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)
         contentController.addUserScript(iosMarker)
 
@@ -68,11 +70,12 @@ private struct CodeMindWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "codeMindAI")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "codeMindFiles")
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate, UIDocumentPickerDelegate {
         private let ai: NativeAIService
         weak var webView: WKWebView?
         private var clearedLegacyWebCache = false
@@ -184,8 +187,12 @@ private struct CodeMindWebView: UIViewRepresentable {
             _ userContentController: WKUserContentController,
             didReceive message: WKScriptMessage
         ) {
+            guard let body = message.body as? [String: Any] else { return }
+            if message.name == "codeMindFiles" {
+                handleFileAction(body)
+                return
+            }
             guard message.name == "codeMindAI",
-                  let body = message.body as? [String: Any],
                   let prompt = body["prompt"] as? String,
                   let code = body["code"] as? String else { return }
 
@@ -203,6 +210,60 @@ private struct CodeMindWebView: UIViewRepresentable {
                 }
             }
         }
+
+        private func handleFileAction(_ body: [String: Any]) {
+            guard let action = body["action"] as? String else { return }
+            DispatchQueue.main.async {
+                guard let presenter = self.topViewController() else { return }
+                if action == "import" {
+                    let pythonType = UTType(filenameExtension: "py") ?? .plainText
+                    let picker = UIDocumentPickerViewController(forOpeningContentTypes: [pythonType, .plainText], asCopy: true)
+                    picker.delegate = self
+                    presenter.present(picker, animated: true)
+                } else if action == "export",
+                          let filename = body["filename"] as? String,
+                          let content = body["content"] as? String {
+                    let safeName = URL(fileURLWithPath: filename).lastPathComponent
+                    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
+                    do {
+                        try Data(content.utf8).write(to: fileURL, options: .atomic)
+                        let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+                        if let popover = activity.popoverPresentationController {
+                            popover.sourceView = presenter.view
+                            popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)
+                            popover.permittedArrowDirections = []
+                        }
+                        presenter.present(activity, animated: true)
+                    } catch {
+                        let alert = UIAlertController(title: "No se pudo exportar", message: error.localizedDescription, preferredStyle: .alert)
+                        alert.addAction(UIAlertAction(title: "Aceptar", style: .default))
+                        presenter.present(alert, animated: true)
+                    }
+                }
+            }
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else { return }
+            let didAccess = url.startAccessingSecurityScopedResource()
+            defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                guard let content = String(data: data, encoding: .utf8) else {
+                    throw NSError(domain: "CodeMindFileImport", code: 1, userInfo: [NSLocalizedDescriptionKey: "El archivo no contiene texto UTF-8 válido."])
+                }
+                let payload: [String: Any] = ["name": url.lastPathComponent, "content": content]
+                guard let webView, let jsonData = try? JSONSerialization.data(withJSONObject: payload),
+                      let json = String(data: jsonData, encoding: .utf8) else { return }
+                webView.evaluateJavaScript("window.CodeMindNativeFileImported && window.CodeMindNativeFileImported(\\(json));")
+            } catch {
+                let alert = UIAlertController(title: "No se pudo importar", message: error.localizedDescription, preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "Aceptar", style: .default))
+                topViewController()?.present(alert, animated: true)
+            }
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {}
 
         @MainActor
         private func sendToWebView(_ payload: [String: Any]) {
