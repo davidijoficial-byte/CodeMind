@@ -36,7 +36,7 @@ struct ContentView: View {
 
 private struct CodeMindWebView: UIViewRepresentable {
     @ObservedObject var ai: NativeAIService
-    private let appURL = URL(string: "https://davidijoficial-byte.github.io/CodeMind/?ios_build=20261211-3")!
+    private let appURL = URL(string: "https://davidijoficial-byte.github.io/CodeMind/?ios_build=20261211-4")!
 
     func makeCoordinator() -> Coordinator {
         Coordinator(ai: ai)
@@ -179,7 +179,7 @@ private struct CodeMindWebView: UIViewRepresentable {
 
         private func freshAppURL() -> URL {
             var components = URLComponents(string: "https://davidijoficial-byte.github.io/CodeMind/")!
-            components.queryItems = [URLQueryItem(name: "ios_refresh", value: "20261211-3")]
+            components.queryItems = [URLQueryItem(name: "ios_refresh", value: "20261211-4")]
             return components.url!
         }
 
@@ -255,7 +255,7 @@ private struct CodeMindWebView: UIViewRepresentable {
                 let payload: [String: Any] = ["name": url.lastPathComponent, "content": content]
                 guard let webView, let jsonData = try? JSONSerialization.data(withJSONObject: payload),
                       let json = String(data: jsonData, encoding: .utf8) else { return }
-                webView.evaluateJavaScript("window.CodeMindNativeFileImported && window.CodeMindNativeFileImported(\\(json));")
+                webView.evaluateJavaScript("window.CodeMindNativeFileImported && window.CodeMindNativeFileImported(\(json));")
             } catch {
                 let alert = UIAlertController(title: "No se pudo importar", message: error.localizedDescription, preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: "Aceptar", style: .default))
