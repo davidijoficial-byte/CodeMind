@@ -25,7 +25,7 @@ jobs:
             exit 1
           fi
 
-          ARTIFACT_URL="https://api.codemagic.io/artifacts/d159952a-8396-46dc-910a-1992ced730d2/beca48ed-cae1-4dda-960f-87b0beff425e/CodeMind-unsigned.ipa"
+          ARTIFACT_URL="https://api.codemagic.io/artifacts/24db81e0-8656-4139-84e2-4caf3c990471/1dcb113d-965b-4939-a90d-b257c2e287ee/CodeMind-unsigned.ipa"
           mkdir -p dist
 
           HTTP_CODE=$(curl --silent --show-error --location \
