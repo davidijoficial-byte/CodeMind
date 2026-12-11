@@ -362,12 +362,7 @@ function addAIMessage(text,kind='assistant'){const node=document.createElement('
 async function loadLocalModel(){
  if(localEngine||localModelLoading||nativeModelReady)return;
  const button=$('loadAI');
- if(window.webkit?.messageHandlers?.codeMindAI){
-  if(window.CodeMindNativeAIAvailable===false){
-   $('aiResult').textContent='La IA nativa de Apple no está disponible en este dispositivo o todavía no está preparada. Comprueba Apple Intelligence en Ajustes y vuelve a intentarlo.';
-   addAIMessage('La IA local de Apple no está disponible ahora mismo.','system');
-   return;
-  }
+ if(window.webkit?.messageHandlers?.codeMindAI && window.CodeMindNativeAIAvailable!==false){
   nativeModelReady=true;
   $('aiResult').textContent='IA nativa de Apple preparada. Las consultas se procesan en el iPhone.';
   button.textContent='IA nativa preparada';
@@ -375,6 +370,10 @@ async function loadLocalModel(){
   $('sendAI').disabled=false;
   addAIMessage('Ya estoy conectado al modelo local de Apple. Puedes pedirme ayuda con el código del editor.','system');
   return;
+ }
+ if(window.webkit?.messageHandlers?.codeMindAI && window.CodeMindNativeAIAvailable===false){
+  $('aiResult').textContent='Apple Foundation Models no está disponible. Voy a comprobar si WebGPU permite usar el modelo alternativo.';
+  addAIMessage('La IA nativa de Apple no está disponible. Intentaré usar el modelo WebLLM si este navegador admite WebGPU.','system');
  }
  localModelLoading=true;button.disabled=true;button.textContent='Preparando…';$('aiResult').textContent='Preparando el motor WebLLM…';
  try{
