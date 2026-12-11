@@ -71,7 +71,7 @@ test('la devolución nativa de un archivo lo añade al proyecto', async ({ page 
 
 test('recibir una propuesta de IA y aplicarla al editor', async ({ page }) => {
   await page.evaluate(() => {
-    const code = document.querySelector('#editor .cm-content').innerText;
+    const code = '# Bienvenido a CodeMind 💜\n# Escribe Python y pulsa Ejecutar.\n\ndef saludar(nombre):\n    mensaje = f"Hola, {nombre}!"\n    print(mensaje)\n\nsaludar("CodeMind")\n';
     window.__codeMindPending = {
       code,
       from: 0,
