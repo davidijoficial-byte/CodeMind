@@ -40,6 +40,15 @@
 
     .ai-chat{display:grid;gap:8px;margin-top:12px}.ai-chat textarea{width:100%;min-height:78px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:#09070f;color:#eadcff;padding:11px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.ai-chat button{width:100%}.ai-chat-log{display:grid;gap:8px;max-height:300px;overflow:auto}.ai-msg{padding:10px 11px;border-radius:10px;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.ai-msg.user{background:#28183a;border:1px solid #553477}.ai-msg.assistant{background:#0b0911;border:1px solid var(--line);color:#e1d1f2}.ai-msg.system{background:#171023;color:#bba8cc;font-size:11px}
     .ai-proposal{display:none;border:1px solid #7040a8;border-radius:11px;background:#0a0710;padding:11px;margin-top:8px}.ai-proposal.visible{display:block}.ai-proposal-head{font-size:11px;font-weight:800;color:#d8b4fe;margin-bottom:8px}.ai-proposal-code{max-height:260px;overflow:auto;white-space:pre;tab-size:4;background:#050409;border:1px solid #30213f;border-radius:8px;padding:10px;color:#e3ccff;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}.ai-proposal-actions{display:flex;gap:8px;margin-top:9px}.ai-proposal-actions button{flex:1}
+    .input-overlay{display:none;position:fixed;inset:0;z-index:1000;background:#050309dd;backdrop-filter:blur(7px);align-items:center;justify-content:center;padding:22px}
+    .input-overlay.visible{display:flex}
+    .input-card{width:min(100%,420px);border:1px solid #7040a8;border-radius:16px;background:#130d1d;padding:17px;box-shadow:0 18px 70px #000b}
+    .input-card h2{font-size:15px;margin:0 0 7px;color:#e9d5ff}
+    .input-card p{font-size:11px;color:var(--muted);margin:0 0 12px}
+    .input-card input{width:100%;border:1px solid #553477;border-radius:10px;background:#09070f;color:#f5efff;padding:12px;font:14px ui-monospace,SFMono-Regular,Menlo,monospace;outline:none}
+    .input-card input:focus{border-color:#b78be9;box-shadow:0 0 0 3px #8b5cf633}
+    .input-card-actions{display:flex;gap:8px;margin-top:12px}
+    .input-card-actions button{flex:1}
     .hint{color:var(--muted);font-size:11px;line-height:1.5;margin:12px 3px}.foot{margin-top:22px;text-align:center;color:#75677f;font-size:10px;letter-spacing:.7px}
     @media(max-width:520px){.selectors{grid-template-columns:1fr}.toolbar button,.toolbar .file-label{flex:1;text-align:center}.project-actions button{font-size:11px;padding:9px 7px}}
     @media(min-width:700px){.app{padding:26px 24px}.cm-editor,.cm-scroller{min-height:470px}#editor{min-height:470px}.project-panel{display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px}.project-panel .panel-title{grid-column:1/-1;margin-bottom:-3px}.selectors{margin:0}.project-actions{margin:0}}
@@ -68,8 +77,10 @@
     <div class="project-actions">
       <button id="newProject">＋ Proyecto</button>
       <button id="newFile">＋ Archivo</button>
-      <button id="renameFile">Renombrar</button>
-      <button id="deleteFile">Eliminar</button>
+      <button id="renameFile">Renombrar archivo</button>
+      <button id="deleteFile">Eliminar archivo</button>
+      <button id="renameProject">Renombrar proyecto</button>
+      <button id="deleteProject">Eliminar proyecto</button>
     </div>
   </section>
 
@@ -83,6 +94,14 @@
   <div id="editor"></div>
   <div class="console-head"><strong>CONSOLA</strong><small id="runtimeState">Motor Python pendiente</small></div>
   <div id="console">Pulsa «Ejecutar» para iniciar el motor Python. La primera carga necesita conexión a Internet.</div>
+  <div class="input-overlay" id="inputDialog" role="dialog" aria-modal="true" aria-labelledby="inputTitle">
+    <div class="input-card">
+      <h2 id="inputTitle">Entrada de Python</h2>
+      <p id="inputPrompt">El programa está esperando un dato.</p>
+      <input id="inputValue" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Dato para Python">
+      <div class="input-card-actions"><button id="cancelInput">Cancelar</button><button class="primary" id="submitInput">Enviar</button></div>
+    </div>
+  </div>
   <section class="ai-panel">
     <div class="ai-head"><div class="ai-mark">✦</div><div><div class="ai-title">Asistente IA local</div><div class="ai-subtitle">PRIVADO · EN EL DISPOSITIVO</div></div></div>
     <p class="ai-copy">Estamos preparando el asistente de programación para que funcione directamente en tu iPhone. Primero comprobaremos si el navegador puede utilizar la GPU y qué recursos expone el dispositivo.</p>
@@ -265,13 +284,40 @@ $('newProject').addEventListener('click',()=>{const raw=prompt('Nombre del nuevo
 $('newFile').addEventListener('click',()=>{const raw=prompt('Nombre del archivo (por ejemplo, funciones.py):');if(raw===null)return;const name=safeName(raw,'nuevo.py');const filename=name.endsWith('.py')?name:name+'.py';const p=currentProject();if(p.files[filename]!==undefined){alert('Ya existe ese archivo.');return}saveCurrent();p.files[filename]='# '+filename+'\n';workspace.activeFile=filename;renderWorkspace();switchDocument(p.files[filename]);persist()});
 $('renameFile').addEventListener('click',()=>{const old=workspace.activeFile;const name=safeName(prompt('Nuevo nombre del archivo:',old),old);const filename=name.endsWith('.py')?name:name+'.py';const p=currentProject();if(filename===old)return;if(p.files[filename]!==undefined){alert('Ya existe un archivo con ese nombre.');return}saveCurrent();p.files[filename]=p.files[old];delete p.files[old];workspace.activeFile=filename;renderWorkspace();persist()});
 $('deleteFile').addEventListener('click',()=>{const p=currentProject();if(Object.keys(p.files).length===1){alert('Cada proyecto debe conservar al menos un archivo.');return}if(!confirm('¿Eliminar '+workspace.activeFile+'?'))return;delete p.files[workspace.activeFile];workspace.activeFile=Object.keys(p.files).sort()[0];renderWorkspace();switchDocument(p.files[workspace.activeFile]);persist()});
+$('renameProject').addEventListener('click',()=>{
+ const old=workspace.activeProject,raw=prompt('Nuevo nombre del proyecto:',old);
+ if(raw===null)return;
+ const name=safeName(raw,old);
+ if(name===old)return;
+ if(workspace.projects.some(p=>p.name===name)){alert('Ya existe un proyecto con ese nombre.');return}
+ currentProject().name=name;workspace.activeProject=name;renderWorkspace();persist();setStatus('Proyecto renombrado');
+});
+$('deleteProject').addEventListener('click',()=>{
+ const old=workspace.activeProject;
+ if(!confirm('¿Eliminar el proyecto «'+old+'» y todos sus archivos? Esta acción no se puede deshacer.'))return;
+ workspace.projects=workspace.projects.filter(p=>p.name!==old);
+ if(!workspace.projects.length)workspace.projects.push({name:'Mi primer proyecto',files:{'main.py':'# Mi primer proyecto\\n\\n'}});
+ workspace.activeProject=workspace.projects[0].name;
+ workspace.activeFile=Object.keys(currentProject().files).sort()[0];
+ renderWorkspace();switchDocument(currentProject().files[workspace.activeFile]);persist();setStatus('Proyecto eliminado');
+});
 
-let worker=null,ready=false,busy=false;
+let worker=null,ready=false,busy=false,pendingInputId=null;
 function log(text,kind='normal'){const line=document.createElement('span');line.textContent=text;line.style.color=kind==='error'?'#ff9ba9':kind==='system'?'#a78bfa':'#d7b7ff';output.append(line);output.scrollTop=output.scrollHeight}
-function boot(){if(worker)return;worker=new Worker('./py-worker.js');worker.onmessage=e=>{const m=e.data;if(m.type==='ready'){ready=true;$('runtimeState').textContent='Python listo';setStatus('Python listo');if(busy)execute()}else if(m.type==='stdout')log(m.text);else if(m.type==='stderr')log(m.text,'error');else if(m.type==='done'){busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Editor listo');log('\nProceso finalizado.','system')}else if(m.type==='error'){busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Error de ejecución');log(m.text,'error')}else if(m.type==='loading'){setStatus('Cargando Python…');$('runtimeState').textContent='Descargando motor Python…'}};worker.onerror=e=>{busy=false;$('run').disabled=false;$('stop').disabled=true;log('Error del motor: '+e.message,'error');setStatus('Error')};worker.postMessage({type:'init'})}
+function closeInputDialog(){pendingInputId=null;$('inputDialog').classList.remove('visible');$('inputValue').value=''}
+function answerInput(cancelled){
+ if(pendingInputId===null||!worker)return;
+ const id=pendingInputId,value=$('inputValue').value;
+ closeInputDialog();
+ worker.postMessage({type:'input_response',id,value,cancelled});
+}
+$('submitInput').addEventListener('click',()=>answerInput(false));
+$('cancelInput').addEventListener('click',()=>answerInput(true));
+$('inputValue').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();answerInput(false)}});
+function boot(){if(worker)return;worker=new Worker('./py-worker.js');worker.onmessage=e=>{const m=e.data;if(m.type==='ready'){ready=true;$('runtimeState').textContent='Python listo';setStatus('Python listo');if(busy)execute()}else if(m.type==='input_request'){pendingInputId=m.id;$('inputPrompt').textContent=m.prompt||'El programa está esperando un dato.';$('inputDialog').classList.add('visible');$('inputValue').value='';setTimeout(()=>$('inputValue').focus(),50)}else if(m.type==='stdout')log(m.text);else if(m.type==='stderr')log(m.text,'error');else if(m.type==='done'){closeInputDialog();busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Editor listo');log('\\nProceso finalizado.','system')}else if(m.type==='error'){closeInputDialog();busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Error de ejecución');log(m.text,'error')}else if(m.type==='loading'){setStatus('Cargando Python…');$('runtimeState').textContent='Descargando motor Python…'}};worker.onerror=e=>{closeInputDialog();busy=false;$('run').disabled=false;$('stop').disabled=true;log('Error del motor: '+e.message,'error');setStatus('Error')};worker.postMessage({type:'init'})}
 function execute(){saveCurrent();if(!ready){busy=true;boot();$('run').disabled=true;$('stop').disabled=false;output.textContent='Iniciando Python…';return}busy=true;$('run').disabled=true;$('stop').disabled=false;output.textContent='';worker.postMessage({type:'run',code:editor.state.doc.toString()})}
 $('run').addEventListener('click',execute);
-$('stop').addEventListener('click',()=>{if(worker)worker.terminate();worker=null;ready=false;busy=false;$('run').disabled=false;$('stop').disabled=true;setStatus('Ejecución detenida');$('runtimeState').textContent='Motor detenido';log('\nEjecución detenida por el usuario.','system')});
+$('stop').addEventListener('click',()=>{if(worker)worker.terminate();worker=null;ready=false;busy=false;closeInputDialog();$('run').disabled=false;$('stop').disabled=true;setStatus('Ejecución detenida');$('runtimeState').textContent='Motor detenido';log('\\nEjecución detenida por el usuario.','system')});
 $('save').addEventListener('click',()=>{saveCurrent();const blob=new Blob([editor.state.doc.toString()],{type:'text/x-python;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=workspace.activeFile;a.click();URL.revokeObjectURL(url)});
 async function checkLocalAI(){
  const button=$('checkAI'),result=$('aiResult');
